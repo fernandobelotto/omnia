@@ -1,85 +1,87 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Omnia: todos os seus projetos em um lugar</title>
-<meta name="description" content="Um app leve para Windows que lista, inicia e para todos os seus projetos, e mostra quanto espaço cada um ocupa.">
-<meta property="og:title" content="Omnia: todos os seus projetos em um lugar">
-<meta property="og:description" content="Ache, inicie e pare qualquer projeto. Leve, para Windows, grátis.">
-<meta property="og:image" content="https://omnia-projetos.vercel.app/telas/capa.png">
+<title>Omnia: all your projects in one place</title>
+<meta name="description" content="A light Windows app that lists, starts and stops all your projects, and shows how much space each one takes.">
+<meta property="og:title" content="Omnia: all your projects in one place">
+<meta property="og:description" content="Find, start and stop any project. Light, free, for Windows.">
+<meta property="og:image" content="https://omnia-projetos.vercel.app/images/cover.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#08090a">
-<link rel="icon" href="icone.png">
-<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css">
+<link rel="alternate" hreflang="en" href="https://omnia-projetos.vercel.app/">
+<link rel="alternate" hreflang="pt-BR" href="https://omnia-projetos.vercel.app/pt">
+<link rel="icon" href="/icon.png">
+<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="barra">
-  <a class="marca" href="#topo"><img src="icone.png" alt="" width="24" height="24">Omnia</a>
-  <nav><a href="https://github.com/fernandobelotto/omnia/wiki">Wiki</a><a href="https://github.com/fernandobelotto/omnia">GitHub</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar</a></nav>
+<header class="bar">
+  <a class="brand" href="#top"><img src="/icon.png" alt="" width="24" height="24">Omnia</a>
+  <nav><span class="lang" role="group" aria-label="Language"><a href="/" lang="en" hreflang="en" aria-current="true" aria-label="English">EN</a><a href="/pt" lang="pt-BR" hreflang="pt-BR" aria-label="Português">PT</a></span><a href="https://github.com/fernandobelotto/omnia">GitHub</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Download</a></nav>
 </header>
-<main id="topo">
-  <section class="abre">
-    <h1>Todos os seus projetos em um lugar</h1>
-    <p>Projeto numa pasta, projeto noutra, projeto só no GitHub. O Omnia junta tudo numa lista, e cada um começa a rodar com um clique.</p>
-    <div class="acoes"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar para Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia">Ver o código</a></div>
-    <p class="miudo"><span id="versao">Versão 1.0.0</span>, grátis, para Windows 10 e 11</p>
+<main id="top">
+  <section class="intro">
+    <h1>All your projects in one place</h1>
+    <p>One project in this folder, another in that one, a third only on GitHub. Omnia puts them all in one list, and each one starts with a click.</p>
+    <div class="actions"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Download for Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia">View the code</a></div>
+    <p class="fine"><span id="version">Version 1.1.0</span>, free, for Windows 10 and 11</p>
   </section>
-  <figure class="janela"><img src="telas/lista.webp" width="2480" height="1560" alt="Lista do Omnia com 18 projetos: nome, tipo, data, tamanho e situação da cópia de cada um" fetchpriority="high"></figure>
+  <figure><img src="/images/list.webp" width="2480" height="1560" alt="Omnia’s list with 18 projects: name, type, date, size and backup state of each one" fetchpriority="high"></figure>
 
-  <section class="par">
-    <div><h2>Um clique e está rodando</h2><p>O terminal fica dentro do app. Quando o projeto dá um endereço, aparece o botão de abrir no navegador. Parar encerra tudo o que ele abriu, sem deixar servidor perdido ocupando porta.</p></div>
-    <figure><img src="telas/projeto.webp" width="1214" height="1332" loading="lazy" alt="Projeto Maré aberto e rodando, com o terminal e duas imagens do projeto"></figure>
-  </section>
-
-  <section class="par troca">
-    <div><h2>Descubra o que está enchendo o disco</h2><p>Quanto cada projeto ocupa, e quanto disso é <code>node_modules</code>, build ou cache que dá para criar de novo. O Omnia só mostra: quem apaga é você.</p></div>
-    <figure><img src="telas/espaco.webp" width="1828" height="1425" loading="lazy" alt="Tela Espaço: 68,3 GB em 15 projetos, com 12,7 GB de arquivos do projeto e 55,6 GB de dependências e gerados"></figure>
+  <section class="split">
+    <div><h2>One click and it is running</h2><p>The terminal is inside the app. When the project prints an address, a button to open it in the browser appears. Stopping ends everything it started, so no forgotten server keeps a port busy.</p></div>
+    <figure><img src="/images/project.webp" width="1214" height="1332" loading="lazy" alt="The Tide project open and running, with the terminal and two project images"></figure>
   </section>
 
-  <section class="vivo">
-    <h2>A lista é um arquivo. Mude e veja.</h2>
-    <p>Nada de busca automática enchendo a tela. Você, ou o seu agente de IA, edita o <code>projetos.json</code>, e o app atualiza na hora. Teste aqui:</p>
+  <section class="split flip">
+    <div><h2>Find out what is filling your disk</h2><p>How much each project takes, and how much of that is <code>node_modules</code>, builds or caches that can be created again. Omnia only shows it: deleting is up to you.</p></div>
+    <figure><img src="/images/space.webp" width="1828" height="1425" loading="lazy" alt="The Space screen: 68.3 GB in 15 projects, with 12.7 GB of project files and 55.6 GB of dependencies and generated files"></figure>
+  </section>
+
+  <section class="live">
+    <h2>The list is a file. Change it and see.</h2>
+    <p>No automatic scan filling your screen. You, or your AI agent, edit <code>projects.json</code>, and the app updates right away. Try it here:</p>
     <div class="demo">
-      <div class="ed"><label for="json">projetos.json</label><textarea id="json" spellcheck="false" autocomplete="off" autocapitalize="off" rows="19">{
-  "projetos": {
-    "mare": {
-      "nome": "Maré",
-      "tipo": "App web",
-      "categoria": "Apps"
+      <div class="ed"><label for="json">projects.json</label><textarea id="json" spellcheck="false" autocomplete="off" autocapitalize="off" rows="19">{
+  "projects": {
+    "tide": {
+      "name": "Tide",
+      "type": "Web app",
+      "category": "Apps"
     },
-    "cometa": {
-      "nome": "Cometa",
-      "tipo": "Jogo web",
-      "categoria": "Jogos"
+    "comet": {
+      "name": "Comet Run",
+      "type": "Web game",
+      "category": "Games"
     },
-    "horta": {
-      "nome": "Horta",
-      "tipo": "App de celular",
-      "categoria": "Apps"
+    "sprout": {
+      "name": "Sprout",
+      "type": "Mobile app",
+      "category": "Apps"
     }
   }
 }</textarea></div>
-      <div class="ver"><p class="erro" id="erro" role="status" hidden></p><div id="saida"></div></div>
+      <div class="out"><p class="error" id="error" role="status" hidden></p><div id="result"></div></div>
     </div>
   </section>
 
-  <section class="fatos">
-    <div><b>16 MB</b><p>de memória com a janela fechada, só na bandeja. Aberta, usa de 125 a 225 MB, porque a tela roda no motor do Edge que já vem no Windows.</p></div>
-    <div><b>Nada escondido</b><p>Sem conta e sem telemetria. A sua lista fica no seu PC, e o código é aberto para você ler.</p></div>
-    <div><b>Aviso de cópia</b><p>Mostra quais projetos só existem neste PC e quais têm commits que você ainda não enviou.</p></div>
+  <section class="facts">
+    <div><b>16 MB</b><p>of memory with the window closed, only in the tray. Open, it uses 125 to 225 MB, because the screen runs on the Edge engine that comes with Windows.</p></div>
+    <div><b>Nothing hidden</b><p>No account and no telemetry. Your list stays on your PC, and the code is public for you to read.</p></div>
+    <div><b>Backup warnings</b><p>Shows which projects only exist on this PC and which have commits you have not pushed yet.</p></div>
   </section>
 
-  <section class="fim">
-    <img src="icone.png" alt="" width="72" height="72">
-    <h2>Omnia, em latim: todas as coisas</h2>
-    <div class="acoes"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar para Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases">Todas as versões</a></div>
-    <p class="miudo">O instalador ainda não tem assinatura digital. Se o Windows mostrar um aviso, clique em <strong>Mais informações</strong> e em <strong>Executar assim mesmo</strong>.</p>
+  <section class="end">
+    <img src="/icon.png" alt="" width="72" height="72">
+    <h2>Omnia, Latin for all things</h2>
+    <div class="actions"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Download for Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases">All versions</a></div>
+    <p class="fine">The installer is not digitally signed yet. If Windows shows a warning, click <strong>More info</strong> and then <strong>Run anyway</strong>.</p>
   </section>
 </main>
-<footer><span>Os projetos das imagens são fictícios.</span><a href="https://github.com/fernandobelotto/omnia/wiki">Wiki</a><a href="https://github.com/fernandobelotto/omnia/issues">Relatar um problema</a></footer>
-<script src="site.js" defer></script>
+<footer><span>The projects in the images are fictional.</span><a href="https://github.com/fernandobelotto/omnia/issues">Report a problem</a></footer>
+<script src="/script.js" defer></script>
 </body>
 </html>

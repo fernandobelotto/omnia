@@ -1,82 +1,85 @@
-<p align="center"><img src="icones/icon.png" width="96" alt=""></p>
+<p align="center"><img src="icons/icon.png" width="96" alt=""></p>
 <h1 align="center">Omnia</h1>
-<p align="center">Todos os seus projetos em um lugar. Ache, inicie e pare qualquer um deles, e veja quanto espaço cada um ocupa.</p>
-<p align="center"><a href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe"><b>Baixar para Windows</b></a> · <a href="https://omnia-projetos.vercel.app">Site</a> · <a href="https://github.com/fernandobelotto/omnia/wiki">Wiki</a> · <a href="CHANGELOG.md">Novidades</a></p>
+<p align="center">All your projects in one place. Find, start and stop any of them, and see how much space each one takes.</p>
+<p align="center"><a href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe"><b>Download for Windows</b></a> · <a href="https://omnia-projetos.vercel.app">Website</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-![Lista de projetos do Omnia, com tamanho, data e situação da cópia de cada um](docs/telas/lista.webp)
+![Omnia's project list, with the size, date and backup state of each one](docs/screenshots/list.webp)
 
-*Omnia* é "todas as coisas" em latim.
+*Omnia* is Latin for "all things".
 
-## O que ele faz
+## What it does
 
-- **Inicia e para projetos** com um clique, com o terminal embutido e o botão de abrir no navegador.
-- **Mostra o espaço em disco** de cada projeto, separando o que é seu do que é dependência ou arquivo gerado.
-- **Ordena por data, nome ou tamanho**, nos dois sentidos, com busca e categorias.
-- **Avisa o que não tem cópia**: projetos sem Git, só neste PC ou com commits que faltam enviar.
-- **Lê a lista de um arquivo só.** Salvou o `projetos.json`, a tela muda na hora. Dá para editar à mão ou pedir para um agente de IA.
-- **É leve.** Feito em Rust com Tauri. Ao fechar a janela, só um processo de cerca de 16 MB fica na bandeja.
+- **Starts and stops projects** in one click, with a built-in terminal and a button to open them in the browser.
+- **Shows the disk space** of each project, separating your own files from dependencies and generated ones.
+- **Sorts by date, name or size**, in both directions, with search and categories.
+- **Points out what has no backup**: projects without Git, only on this PC or with commits that were not pushed.
+- **Reads the list from a single file.** Save `projects.json` and the screen changes right away. Edit it by hand or ask an AI agent to.
+- **Speaks English and Portuguese.** English is the default; change it in Settings.
+- **Is light.** Made in Rust with Tauri. When you close the window, a single process of about 16 MB stays in the tray.
 
-O Omnia nunca procura projetos sozinho, nunca apaga pastas e não tem conta nem telemetria. Se você listar projetos do GitHub, ele usa o seu próprio GitHub CLI para buscar os dados deles.
+Omnia never looks for projects on its own, never deletes folders, and has no account and no telemetry. If you list GitHub projects, it uses your own GitHub CLI to fetch their data.
 
-## Telas
+## Screenshots
 
-| Projeto aberto, rodando | Espaço em disco |
+| An open project, running | Disk space |
 |---|---|
-| ![Projeto aberto com o terminal embutido](docs/telas/projeto.webp) | ![Tela de espaço com discos, categorias e projetos](docs/telas/espaco.webp) |
+| ![An open project with the built-in terminal](docs/screenshots/project.webp) | ![The space screen with disks, categories and projects](docs/screenshots/space.webp) |
 
-Ele acompanha o tema claro ou escuro do Windows:
+It follows the light or dark theme of Windows:
 
-![Lista de projetos no tema claro](docs/telas/claro.webp)
+![The project list in the light theme](docs/screenshots/light.webp)
 
-<sub>Os projetos das imagens são fictícios.</sub>
+<sub>The projects in the images are fictional.</sub>
 
-## Instalar
+## Install
 
-1. Baixe o [`Omnia-Setup.exe`](https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe) e abra. Precisa de Windows 10 ou 11, 64 bits.
-2. O instalador ainda não tem assinatura digital, então o Windows pode mostrar um aviso. Clique em **Mais informações** e em **Executar assim mesmo**. Se quiser conferir o arquivo antes, compare com o `SHA256SUMS.txt` da mesma versão.
-3. Abra o Omnia e clique em **Abrir projetos.json**.
+1. Download [`Omnia-Setup.exe`](https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe) and open it. It needs 64-bit Windows 10 or 11.
+2. The installer is not digitally signed yet, so Windows may show a warning. Click **More info** and then **Run anyway**. To check the file first, compare it with the `SHA256SUMS.txt` of the same version.
+3. Open Omnia and click **Open projects.json**.
 
-## Colocar um projeto na lista
+## Add a project to the list
 
 ```json
 {
-  "raiz": "C:/Projetos",
-  "projetos": {
-    "Apps/meu-app": {
-      "nome": "Meu App",
-      "tipo": "App web",
-      "descricao": "O que ele faz, em uma frase.",
-      "categoria": "Apps",
-      "pasta": "meu-app",
-      "acoes": [{ "nome": "Iniciar", "comando": "npm run dev" }]
+  "root": "C:/Projects",
+  "projects": {
+    "Apps/my-app": {
+      "name": "My App",
+      "type": "Web app",
+      "description": "What it does, in a sentence.",
+      "category": "Apps",
+      "folder": "my-app",
+      "actions": [{ "name": "Start", "command": "npm run dev" }]
     }
   }
 }
 ```
 
-Todos os campos estão em [docs/LEIA-ME.md](docs/LEIA-ME.md) e na [wiki](https://github.com/fernandobelotto/omnia/wiki).
+All the fields are in [docs/HOW-TO-EDIT.md](docs/HOW-TO-EDIT.md). Lists made with version 1.0, which used Portuguese field names, still work.
 
-> Os comandos em `acoes` rodam no seu PC com as suas permissões. Só use um `projetos.json` em que você confia.
+> The commands in `actions` run on your PC with your permissions. Only use a `projects.json` that you trust.
 
-## Compilar
+## Build
 
-Precisa do [Rust](https://rustup.rs) e das ferramentas de C++ do Visual Studio.
+You need [Rust](https://rustup.rs) and the Visual Studio C++ tools.
 
 ```powershell
 cargo test --release
 cargo build --release
 ```
 
-O programa sai em `target\release\omnia.exe`. Para gerar o instalador: `npx @tauri-apps/cli@2 build`.
+The program ends up in `target\release\omnia.exe`. To make the installer: `npx @tauri-apps/cli@2 build`.
 
-| Pasta | O que tem |
+| Folder | What is in it |
 |---|---|
-| `src` | O motor em Rust: lista, leitura das pastas, processos, bandeja |
-| `tela` | A interface, em HTML, CSS e JavaScript puros |
-| `site` | O site de apresentação |
+| `src` | The Rust engine: list, folder reading, processes, tray |
+| `ui` | The interface, in plain HTML, CSS and JavaScript |
+| `site` | The website, in English and Portuguese |
 
-## Versões
+Texts live next to the code that shows them, always as a pair: `tr!("English", "Português")` in Rust and `tr('English','Português')` in JavaScript.
 
-O projeto segue o [versionamento semântico](https://semver.org/lang/pt-BR/). Para publicar uma versão: mude `version` no `Cargo.toml`, descreva no `CHANGELOG.md` e envie uma tag `vX.Y.Z`. O GitHub testa, compila e publica o instalador.
+## Versions
 
-A fonte da interface é a [Inter](https://rsms.me/inter/), sob a licença em `tela/inter-LICENCA.txt`.
+The project follows [semantic versioning](https://semver.org). To publish a version: change `version` in `Cargo.toml`, describe it in `CHANGELOG.md` and push a `vX.Y.Z` tag. GitHub tests, builds and publishes the installer.
+
+The interface font is [Inter](https://rsms.me/inter/), under the license in `ui/inter-LICENSE.txt`.

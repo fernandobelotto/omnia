@@ -1,0 +1,49 @@
+# Downloads the latest published version, installs it on a clean machine, opens it and removes it.
+name: Check the installer
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Publish release"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download and check the hashes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $u = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download"
+          foreach ($f in 'Omnia-Setup.exe', 'Omnia-portable.zip', 'SHA256SUMS.txt') { Invoke-WebRequest "$u/$f" -OutFile $f }
+          foreach ($l in Get-Content SHA256SUMS.txt) {
+            $sum, $name = $l -split '\s+\*?', 2
+            if ((Get-FileHash $name).Hash -ne $sum) { throw "Different hash: $name" }
+            "ok $name"
+          }
+      - name: Install, open and remove
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process .\Omnia-Setup.exe '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Omnia" -Filter omnia.exe | Select-Object -First 1
+          if (-not $exe) { throw 'The program was not installed' }
+          "Version: $($exe.VersionInfo.ProductVersion)"
+          $p = Start-Process $exe.FullName -PassThru
+          foreach ($i in 1..30) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break } }
+          if ($p.HasExited) { throw "The program closed on its own: $($p.ExitCode)" }
+          if ($p.MainWindowHandle -eq 0) { throw 'The window did not open' }
+          "Window: $($p.MainWindowTitle)"
+          foreach ($f in 'projects.json', 'HOW-TO-EDIT.md') { if (-not (Test-Path "$env:APPDATA\Omnia\$f")) { throw "$f was not created" } }
+          Get-Content "$env:APPDATA\Omnia\projects.json"
+          Stop-Process $p.Id
+          Start-Sleep 2
+          Start-Process "$($exe.DirectoryName)\uninstall.exe" '/S' -Wait
+          foreach ($i in 1..15) { if (-not (Test-Path $exe.FullName)) { break }; Start-Sleep 1 }
+          if (Test-Path $exe.FullName) { throw 'The program was not removed' }
+          if (-not (Test-Path "$env:APPDATA\Omnia\projects.json")) { throw 'Uninstalling deleted the user list' }
+          'Removed, and the list is still there'

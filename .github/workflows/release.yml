@@ -1,0 +1,42 @@
+# A vX.Y.Z tag tests, builds and publishes the installer in Releases.
+name: Publish release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag matches Cargo.toml and the changelog
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "The tag is $GITHUB_REF_NAME, but Cargo.toml says $v"; exit 1; }
+          awk -v v="$v" '/^## \[/{p=index($0,"["v"]")>0;next} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "Version $v is missing from CHANGELOG.md"; exit 1; }
+          echo "V=$v" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --release --locked
+      - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles nsis -- --locked
+      - name: Prepare the files
+        run: |
+          mkdir out
+          cp target/release/bundle/nsis/*-setup.exe out/Omnia-Setup.exe
+          cp target/release/omnia.exe out/Omnia.exe
+          (cd out && 7z a Omnia-portable.zip Omnia.exe && rm Omnia.exe && sha256sum Omnia-Setup.exe Omnia-portable.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          img="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME/docs/screenshots"
+          { cat notes.md
+            printf '\n### Screenshots\n\n![Project list](%s/list.webp)\n\n![An open project, with the built-in terminal](%s/project.webp)\n\n![Disk space screen](%s/space.webp)\n' "$img" "$img" "$img"
+            printf '\n### How to install\n\nDownload `Omnia-Setup.exe` and open it. It is not digitally signed yet: if Windows shows a warning, click **More info** and then **Run anyway**. `Omnia-portable.zip` is the same program, without an installer.\n'
+          } > body.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Omnia $V" --notes-file body.md

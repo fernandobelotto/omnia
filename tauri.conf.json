@@ -2,19 +2,20 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Omnia",
   "identifier": "app.omnia.desktop",
-  "build": { "frontendDist": "tela" },
+  "build": { "frontendDist": "ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' http://midia.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' http://media.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
     "publisher": "Omnia",
-    "shortDescription": "Todos os seus projetos em um lugar",
-    "windows": { "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"] } },
-    "icon": ["icones/icon.ico", "icones/icon.png"] }
+    "shortDescription": "All your projects in one place",
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "PortugueseBR"] } },
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
 }
