@@ -1,0 +1,42 @@
+# Uma tag vX.Y.Z testa, compila e publica o instalador em Releases.
+name: Publicar versão
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: A tag bate com o Cargo.toml e o CHANGELOG
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, mas o Cargo.toml diz $v"; exit 1; }
+          awk -v v="$v" '/^## \[/{p=index($0,"["v"]")>0;next} p' CHANGELOG.md > notas.md
+          grep -q '[^[:space:]]' notas.md || { echo "Falta a versão $v no CHANGELOG.md"; exit 1; }
+          echo "V=$v" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --release --locked
+      - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles nsis -- --locked
+      - name: Preparar os arquivos
+        run: |
+          mkdir saida
+          cp target/release/bundle/nsis/*-setup.exe saida/Omnia-Setup.exe
+          cp target/release/omnia.exe saida/Omnia.exe
+          (cd saida && 7z a "Omnia-portatil.zip" Omnia.exe && rm Omnia.exe && sha256sum Omnia-Setup.exe Omnia-portatil.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          tela="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME/docs/telas"
+          { cat notas.md
+            printf '\n### Telas\n\n![Lista de projetos](%s/lista.webp)\n\n![Projeto aberto, com o terminal embutido](%s/projeto.webp)\n\n![Tela de espaço em disco](%s/espaco.webp)\n' "$tela" "$tela" "$tela"
+            printf '\n### Como instalar\n\nBaixe o `Omnia-Setup.exe` e abra. Ele ainda não tem assinatura digital: se o Windows mostrar um aviso, clique em **Mais informações** e em **Executar assim mesmo**. O `Omnia-portatil.zip` é o mesmo programa, sem instalação.\n'
+          } > corpo.md
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" saida/* --verify-tag --title "Omnia $V" --notes-file corpo.md

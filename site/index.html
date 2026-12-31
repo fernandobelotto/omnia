@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Omnia: todos os seus projetos em um lugar</title>
+<meta name="description" content="Um app leve para Windows que lista, inicia e para todos os seus projetos, e mostra quanto espaço cada um ocupa.">
+<meta property="og:title" content="Omnia: todos os seus projetos em um lugar">
+<meta property="og:description" content="Ache, inicie e pare qualquer projeto. Leve, para Windows, grátis.">
+<meta property="og:image" content="https://omnia-projetos.vercel.app/telas/capa.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#08090a">
+<link rel="icon" href="icone.png">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="#topo"><img src="icone.png" alt="" width="24" height="24">Omnia</a>
+  <nav><a href="https://github.com/fernandobelotto/omnia/wiki">Wiki</a><a href="https://github.com/fernandobelotto/omnia">GitHub</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar</a></nav>
+</header>
+<main id="topo">
+  <section class="abre">
+    <h1>Todos os seus projetos em um lugar</h1>
+    <p>Projeto numa pasta, projeto noutra, projeto só no GitHub. O Omnia junta tudo numa lista, e cada um começa a rodar com um clique.</p>
+    <div class="acoes"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar para Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia">Ver o código</a></div>
+    <p class="miudo"><span id="versao">Versão 1.0.0</span>, grátis, para Windows 10 e 11</p>
+  </section>
+  <figure class="janela"><img src="telas/lista.webp" width="2480" height="1560" alt="Lista do Omnia com 18 projetos: nome, tipo, data, tamanho e situação da cópia de cada um" fetchpriority="high"></figure>
+
+  <section class="par">
+    <div><h2>Um clique e está rodando</h2><p>O terminal fica dentro do app. Quando o projeto dá um endereço, aparece o botão de abrir no navegador. Parar encerra tudo o que ele abriu, sem deixar servidor perdido ocupando porta.</p></div>
+    <figure><img src="telas/projeto.webp" width="1214" height="1332" loading="lazy" alt="Projeto Maré aberto e rodando, com o terminal e duas imagens do projeto"></figure>
+  </section>
+
+  <section class="par troca">
+    <div><h2>Descubra o que está enchendo o disco</h2><p>Quanto cada projeto ocupa, e quanto disso é <code>node_modules</code>, build ou cache que dá para criar de novo. O Omnia só mostra: quem apaga é você.</p></div>
+    <figure><img src="telas/espaco.webp" width="1828" height="1425" loading="lazy" alt="Tela Espaço: 68,3 GB em 15 projetos, com 12,7 GB de arquivos do projeto e 55,6 GB de dependências e gerados"></figure>
+  </section>
+
+  <section class="vivo">
+    <h2>A lista é um arquivo. Mude e veja.</h2>
+    <p>Nada de busca automática enchendo a tela. Você, ou o seu agente de IA, edita o <code>projetos.json</code>, e o app atualiza na hora. Teste aqui:</p>
+    <div class="demo">
+      <div class="ed"><label for="json">projetos.json</label><textarea id="json" spellcheck="false" autocomplete="off" autocapitalize="off" rows="19">{
+  "projetos": {
+    "mare": {
+      "nome": "Maré",
+      "tipo": "App web",
+      "categoria": "Apps"
+    },
+    "cometa": {
+      "nome": "Cometa",
+      "tipo": "Jogo web",
+      "categoria": "Jogos"
+    },
+    "horta": {
+      "nome": "Horta",
+      "tipo": "App de celular",
+      "categoria": "Apps"
+    }
+  }
+}</textarea></div>
+      <div class="ver"><p class="erro" id="erro" role="status" hidden></p><div id="saida"></div></div>
+    </div>
+  </section>
+
+  <section class="fatos">
+    <div><b>16 MB</b><p>de memória com a janela fechada, só na bandeja. Aberta, usa de 125 a 225 MB, porque a tela roda no motor do Edge que já vem no Windows.</p></div>
+    <div><b>Nada escondido</b><p>Sem conta e sem telemetria. A sua lista fica no seu PC, e o código é aberto para você ler.</p></div>
+    <div><b>Aviso de cópia</b><p>Mostra quais projetos só existem neste PC e quais têm commits que você ainda não enviou.</p></div>
+  </section>
+
+  <section class="fim">
+    <img src="icone.png" alt="" width="72" height="72">
+    <h2>Omnia, em latim: todas as coisas</h2>
+    <div class="acoes"><a class="b p" href="https://github.com/fernandobelotto/omnia/releases/latest/download/Omnia-Setup.exe">Baixar para Windows</a><a class="b" href="https://github.com/fernandobelotto/omnia/releases">Todas as versões</a></div>
+    <p class="miudo">O instalador ainda não tem assinatura digital. Se o Windows mostrar um aviso, clique em <strong>Mais informações</strong> e em <strong>Executar assim mesmo</strong>.</p>
+  </section>
+</main>
+<footer><span>Os projetos das imagens são fictícios.</span><a href="https://github.com/fernandobelotto/omnia/wiki">Wiki</a><a href="https://github.com/fernandobelotto/omnia/issues">Relatar um problema</a></footer>
+<script src="site.js" defer></script>
+</body>
+</html>
