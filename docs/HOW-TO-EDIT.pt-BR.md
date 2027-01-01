@@ -1,7 +1,7 @@
 # Omnia: como editar a sua lista
 
 A lista vem do arquivo **`projects.json`**. Salvou o arquivo, a tela muda na hora.
-O Omnia nunca procura projetos sozinho e nunca apaga nada: só aparece o que está no arquivo.
+O Omnia nunca procura projetos sozinho: só aparece o que está no arquivo.
 
 Para abrir o arquivo, clique em **Ajustes** (canto de baixo, à esquerda) e em **Abrir**.
 Ele fica em `%APPDATA%\Omnia`.
@@ -49,7 +49,8 @@ A versão 1.0 usava nomes em português (`projetos.json`, `nome`, `pasta`, `acoe
 
 ## Outros arquivos
 
-- `names.json`: nomes novos que você escolheu. `remove.json`: projetos marcados para remover. O app só guarda as escolhas; não renomeia nem apaga pastas.
+- `names.json`: nomes novos que você escolheu. `remove.json`: projetos marcados para remover. Marcar e dar nome só guardam a escolha; nenhuma pasta muda.
+- `removed.json`: os blocos dos projetos que você mandou para a Lixeira. Se restaurar uma pasta, copie o bloco dela de volta para a lista.
 - `config.json`: ajustes do app. `cache.json`, `github.json`, `media\`, `webview\`: feitos pelo app; podem ser apagados com ele fechado.
 
 ## Programas opcionais

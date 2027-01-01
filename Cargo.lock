@@ -2313,7 +2313,7 @@ dependencies = [
 
 [[package]]
 name = "omnia"
-version = "1.1.0"
+version = "1.3.0"
 dependencies = [
  "indexmap 2.15.0",
  "notify",
@@ -2326,6 +2326,8 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-single-instance",
  "tiny_http",
+ "windows",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 

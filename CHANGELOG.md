@@ -2,6 +2,21 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-31
+
+Version 1.2.0 was not published; its changes are here.
+
+### Added
+
+- Move projects to the Windows Recycle Bin: all the marked ones at once in **To remove**, or one at a time from its own panel. Omnia shows what will be moved, warns about work that exists only on this PC, and asks first.
+- It refuses projects that are running, folders with another project inside, and folders that Windows would delete for good instead of recycling.
+- Projects moved to the Recycle Bin leave the list. Their entries are kept in `removed.json`, in case you restore the folder.
+- The version is now always visible: next to the name at the top of the window, on the taskbar and in the tray.
+
+### Fixed
+
+- Marking several projects at the same moment could lose one of the marks.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

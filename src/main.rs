@@ -5,6 +5,7 @@ mod lang;
 mod list;
 mod procs;
 mod scan;
+mod trash;
 
 use list::{List, Repo, View};
 use notify::Watcher;
@@ -27,6 +28,8 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWin
 use tauri_plugin_autostart::ManagerExt;
 use scan::{now, Scan};
 
+/// Shown on the taskbar and the tray, so that it is clear which version is open.
+const NAME: &str = concat!("Omnia v", env!("CARGO_PKG_VERSION"));
 const SIX_HOURS: u64 = 6 * 3_600_000;
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
@@ -89,6 +92,8 @@ fn read_json<T: serde::de::DeserializeOwned>(p: &Path) -> Option<T> {
 /// Writes to a file next to it and swaps them, so that a half-written file is never left behind.
 fn save(p: &Path, v: &impl Serialize, pretty: bool) -> Result<(), String> {
     let s = if pretty { serde_json::to_string_pretty(v) } else { serde_json::to_string(v) }.map_err(|e| e.to_string())?;
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let t = p.with_extension("json.new");
     fs::write(&t, s).and_then(|_| fs::rename(&t, p)).map_err(|e| tr!("Could not save {}: {e}", "Não consegui salvar {}: {e}", p.display()))
 }
@@ -366,6 +371,9 @@ impl App {
     }
 }
 
+/// Held while names and marks change, so that the file always ends up with the latest ones.
+static CHOICES: Mutex<()> = Mutex::new(());
+
 /* ---------- requests from the screen ---------- */
 type Res<T = ()> = Result<T, String>;
 
@@ -432,6 +440,7 @@ fn open(a: State<Ap>, k: Option<String>, id: Option<String>, what: Option<String
 }
 #[tauri::command(async)]
 fn name(a: State<Ap>, k: String, name: String) -> Res {
+    let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
     let n: String = name.trim().chars().take(100).collect();
     let m = {
         let mut d = a.d.lock().unwrap();
@@ -449,9 +458,10 @@ fn name(a: State<Ap>, k: String, name: String) -> Res {
     a.emit("names", m);
     Ok(())
 }
-/// Only stores the mark. This program never deletes anything.
+/// Only stores the mark. Nothing moves until `trash` is asked for.
 #[tauri::command(async)]
 fn mark(a: State<Ap>, k: String, on: bool) -> Res {
+    let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
     let m = {
         let mut d = a.d.lock().unwrap();
         if !d.list.contains_key(&k) {
@@ -466,6 +476,89 @@ fn mark(a: State<Ap>, k: String, on: bool) -> Res {
     save(&pick(&a.dir, "remove.json", "remover.json"), &m, true)?;
     a.emit("marked", m);
     Ok(())
+}
+/// Whether `x` is the folder `real` or is somewhere inside it. `real` is already canonical.
+fn holds(real: &Path, x: &Path) -> bool {
+    x.canonicalize().is_ok_and(|x| x.starts_with(real))
+}
+/// Says why a project cannot go to the Recycle Bin, or gives its folder.
+fn can_trash(a: &App, k: &str) -> Res<PathBuf> {
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    const FIXED: u32 = 3;
+    let root = a.root();
+    let (p, others, reading) = {
+        let d = a.d.lock().unwrap();
+        let e = d.list.get(k).ok_or_else(|| tr!("Unknown project.", "Projeto desconhecido."))?;
+        let p = e.path(&root).ok_or_else(|| tr!("It is only on GitHub. There is no folder on this PC.", "Está só no GitHub. Não há pasta neste PC."))?;
+        let others: Vec<_> = d.list.iter().filter(|(o, _)| *o != k).filter_map(|(_, e)| Some((e.name.clone(), e.path(&root)?))).collect();
+        (p, others, d.queued.contains(k))
+    };
+    let disk: Vec<u16> = p.to_string_lossy().chars().take(3).chain(['\0']).collect::<String>().encode_utf16().collect();
+    if p.to_string_lossy().as_bytes().get(1) != Some(&b':') || unsafe { GetDriveTypeW(disk.as_ptr()) } != FIXED {
+        return Err(tr!("This disk has no Recycle Bin.", "Este disco não tem Lixeira."));
+    }
+    if !p.is_dir() {
+        return Err(tr!("Folder not found: {}", "Não encontrei a pasta {}", p.display()));
+    }
+    if reading {
+        return Err(tr!("Omnia is still reading this folder. Try again when it finishes.", "O Omnia ainda está lendo esta pasta. Tente de novo quando terminar."));
+    }
+    if a.procs.running().iter().any(|x| x.k == k) {
+        return Err(tr!("It is running. Stop it first.", "Está rodando. Pare antes."));
+    }
+    let real = p.canonicalize().map_err(|e| e.to_string())?;
+    let vital = [Some(a.dir.clone()), Some(root), std::env::current_exe().ok(), std::env::var_os("USERPROFILE").map(PathBuf::from), std::env::var_os("SystemRoot").map(PathBuf::from)];
+    if real.parent().is_none() || vital.iter().flatten().any(|x| holds(&real, x)) {
+        return Err(tr!("This folder holds more than the project.", "Esta pasta tem mais do que o projeto."));
+    }
+    if let Some((n, _)) = others.iter().find(|(_, x)| !scan::is_wsl(x) && holds(&real, x)) {
+        return Err(tr!("Another project is inside it: {n}. Mark that one too, or move it out.", "Tem outro projeto dentro dela: {n}. Marque esse também ou tire de lá."));
+    }
+    Ok(p)
+}
+/// Moves folders to the Recycle Bin and takes those projects out of the list.
+#[tauri::command(async)]
+fn trash(a: State<Ap>, ks: Vec<String>) -> Res<Value> {
+    let file = list_file(&a.dir);
+    let read = || fs::read_to_string(&file).map_err(|e| e.to_string());
+    let broken = || tr!("The list has an error. Fix it first.", "A lista está com erro. Corrija antes.");
+    list::without(&read()?, &ks).ok_or_else(broken)?;
+    // The innermost folders go first, so that a project inside another one gets its own place in the bin.
+    let mut order: Vec<(usize, String)> = {
+        let (d, root) = (a.d.lock().unwrap(), a.root());
+        ks.into_iter().map(|k| (d.list.get(&k).and_then(|e| e.path(&root)).map_or(0, |p| p.components().count()), k)).collect()
+    };
+    order.sort_by(|x, y| y.0.cmp(&x.0));
+    let (mut moved, mut failed) = (vec![], vec![]);
+    for (_, k) in order {
+        match can_trash(&a, &k).and_then(|p| trash::recycle(&p)) {
+            Ok(()) => moved.push(k),
+            Err(e) => failed.push(json!({"k": k, "error": e})),
+        }
+    }
+    if !moved.is_empty() {
+        // Read again: the file may have been edited in the meantime.
+        let (text, taken) = list::without(&read()?, &moved).ok_or_else(|| tr!("The folders are in the Recycle Bin, but the list has an error and was not changed.", "As pastas estão na Lixeira, mas a lista está com erro e não foi alterada."))?;
+        let kept = a.dir.join("removed.json");
+        let mut all: serde_json::Map<String, Value> = read_json(&kept).unwrap_or_default();
+        all.extend(taken);
+        save(&kept, &all, true)?;
+        let t = file.with_extension("json.new");
+        fs::write(&t, text).and_then(|_| fs::rename(&t, &file)).map_err(|e| tr!("Could not save {}: {e}", "Não consegui salvar {}: {e}", file.display()))?;
+        let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+        let (m, n) = {
+            let mut d = a.d.lock().unwrap();
+            d.marked.retain(|x| !moved.contains(x));
+            d.names.retain(|x, _| !moved.contains(x));
+            (d.marked.clone(), d.names.clone())
+        };
+        save(&pick(&a.dir, "remove.json", "remover.json"), &m, true)?;
+        save(&pick(&a.dir, "names.json", "nomes.json"), &n, true)?;
+        a.reload(false);
+        a.emit("marked", m);
+        a.emit("names", n);
+    }
+    Ok(json!({"moved": moved, "failed": failed}))
 }
 /// Size and free space of the disks that hold projects.
 #[tauri::command(async)]
@@ -531,7 +624,7 @@ fn show(h: &AppHandle) {
         let c = a.cfg.lock().unwrap().clone();
         let test = std::env::var_os("OMNIA_TEST").is_some();
         let mut b = WebviewWindowBuilder::new(&h, "main", WebviewUrl::default())
-            .title("Omnia")
+            .title(NAME)
             .inner_size(c.width.max(640.0), c.height.max(480.0))
             .min_inner_size(640.0, 480.0)
             .decorations(false)
@@ -610,7 +703,7 @@ fn update_tray(h: &AppHandle) {
         if let (Some(t), Ok(m)) = (h2.tray_by_id("tray"), menu(&h2, &a)) {
             let n = a.procs.running().len();
             let _ = t.set_menu(Some(m));
-            let _ = t.set_tooltip(Some(match n { 0 => "Omnia".into(), 1 => tr!("Omnia: 1 project running", "Omnia: 1 projeto rodando"), n => tr!("Omnia: {n} projects running", "Omnia: {n} projetos rodando") }));
+            let _ = t.set_tooltip(Some(match n { 0 => NAME.into(), 1 => tr!("{NAME}: 1 project running", "{NAME}: 1 projeto rodando"), n => tr!("{NAME}: {n} projects running", "{NAME}: {n} projetos rodando") }));
         }
     });
 }
@@ -682,7 +775,7 @@ fn main() {
                 None => tauri::http::Response::builder().status(404).body(vec![]).unwrap(),
             }
         })
-        .invoke_handler(tauri::generate_handler![state, detail, start, stop, open, name, mark, refresh, disks, settings, quit])
+        .invoke_handler(tauri::generate_handler![state, detail, start, stop, open, name, mark, trash, refresh, disks, settings, quit])
         .setup(move |ap| {
             let h = ap.handle().clone();
             let _ = bridge.set(h.clone());
@@ -706,7 +799,7 @@ fn main() {
             });
             TrayIconBuilder::with_id("tray")
                 .icon(ap.default_window_icon().unwrap().clone())
-                .tooltip("Omnia")
+                .tooltip(NAME)
                 .menu(&menu(&h, &a2)?)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|t, e| {
@@ -750,4 +843,18 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Only checks paths. Nothing is moved here.
+    #[test]
+    fn knows_what_a_folder_holds() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").canonicalize().unwrap();
+        let up = src.parent().unwrap();
+        assert!(holds(up, &src) && holds(&src, &src) && holds(&src, &src.join("main.rs")));
+        assert!(!holds(&src, up) && !holds(&src, &up.join("ui")) && !holds(&src, &src.join("missing")));
+        assert!(src.ancestors().last().unwrap().parent().is_none());
+    }
 }

@@ -1,7 +1,7 @@
 # Omnia: how to edit your list
 
 The list comes from **`projects.json`**. Save the file and the screen changes right away.
-Omnia never looks for projects on its own and never deletes anything: only what is in the file shows up.
+Omnia never looks for projects on its own: only what is in the file shows up.
 
 To open the file, click **Settings** (bottom left) and then **Open**.
 It lives in `%APPDATA%\Omnia`.
@@ -49,7 +49,8 @@ Version 1.0 used Portuguese names (`projetos.json`, `nome`, `pasta`, `acoes`). T
 
 ## Other files
 
-- `names.json`: new names you chose. `remove.json`: projects marked for removal. The app only stores the choices; it does not rename or delete folders.
+- `names.json`: new names you chose. `remove.json`: projects marked for removal. Marking and naming only store the choice; no folder changes.
+- `removed.json`: the entries of the projects you moved to the Recycle Bin. If you restore a folder, copy its entry back to the list.
 - `config.json`: app settings. `cache.json`, `github.json`, `media\`, `webview\`: made by the app; you can delete them while it is closed.
 
 ## Optional programs

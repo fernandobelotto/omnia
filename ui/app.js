@@ -82,6 +82,8 @@ function list(){
   if(isSpace){space(L);L.scrollTop=scroll;if(focusTile)[...L.querySelectorAll('.tile')].find(x=>x.dataset.e===focusTile)?.focus({preventScroll:true});return}
   $('title').textContent=q?tr('Results','Resultados'):say(findView(view)[1]);$('count').textContent=v.length;
   $('where').hidden=!!q;const out=[];shown=[];
+  const bin=!q&&view==='marks'?PS.filter(p=>marks.has(p.k)&&p.place!=='github'):[];
+  if(bin.length)out.push(el('div',{class:'note bin'},el('p',{},tr('Nothing was deleted yet.','Nada foi apagado ainda.')),el('button',{class:'b x',onclick:()=>toBin(bin)},ic('trash'),bin.length===1?tr('Move to the Recycle Bin…','Mover para a Lixeira…'):tr(`Move all ${bin.length} to the Recycle Bin…`,`Mover os ${bin.length} para a Lixeira…`))));
   for(const[g,r]of GR){const x=v.filter(p=>p.place===g);if(!x.length)continue;const ab=!folded.has(g);
     out.push(el('button',{class:'group','aria-expanded':String(ab),onclick:()=>{ab?folded.add(g):folded.delete(g);list()}},ic('caret'),say(r),el('span',{class:'num'},String(x.length))));
     if(ab)for(const p of x){shown.push(p.k);out.push(makeRow(p))}}
@@ -163,7 +165,7 @@ function actions(){const p=project(current),d=$('actions');if(!p||!d)return;cons
   d.replaceChildren(...f);
   const hint=p.actions.map(a=>a.hint).filter(Boolean).join(' ')||p.note;
   $('notes').replaceChildren(...[hint&&el('p',{class:'hint'},hint),
-    marks.has(p.k)&&el('div',{class:'note v'},el('p',{},tr('Marked for removal. Nothing was deleted.','Marcado para remover. Nada foi apagado.')),el('button',{class:'b',onclick:()=>mark(p,false)},tr('Undo','Desfazer'))),
+    marks.has(p.k)&&el('div',{class:'note v'},el('p',{},tr('Marked for removal. Nothing was deleted yet.','Marcado para remover. Nada foi apagado ainda.')),el('button',{class:'b',onclick:()=>mark(p,false)},tr('Undo','Desfazer')),el('button',{class:'b x',onclick:()=>toBin([p])},ic('trash'),tr('Recycle Bin…','Lixeira…'))),
     names[p.k]&&el('div',{class:'note'},el('p',{},tr(`New folder name: ${names[p.k]}. Not renamed yet.`,`Nome novo da pasta: ${names[p.k]}. Ainda não foi trocado.`)),el('button',{class:'b',onclick:()=>rename(p)},tr('Change','Mudar'))),
     p.secrets.length>0&&el('div',{class:'note a'},el('p',{},tr('Has passwords or keys that must not go to GitHub: ','Tem senhas ou chaves que não podem ir para o GitHub: ')+p.secrets.slice(0,4).join(', ')+(p.secrets.length>4?tr(' and others.',' e outros.'):'.')))].filter(Boolean))}
 const NST={running:['Running','Rodando'],stopping:['Stopping','Parando'],stopped:['Stopped','Parado'],ended:['Finished','Terminou'],error:['Stopped with an error','Parou com erro']};
@@ -195,6 +197,18 @@ function rename(p){const i=el('input',{class:'field','aria-label':tr('New folder
   i.oninput=()=>{const e=nameError(p,i.value.trim());er.textContent=e;ok.disabled=!!e};
   dialog(el('form',{method:'dialog',onsubmit:()=>{const n=i.value.trim();run('name',{k:p.k,name:n===p.folder?'':n})}},el('h2',{},tr('New folder name','Nome novo da pasta')),el('p',{},tr(`Today it is called “${p.folder}”. The new name is only saved in Omnia. The folder is not renamed now.`,`Hoje se chama “${p.folder}”. O nome novo só fica guardado no Omnia. A pasta não é renomeada agora.`)),i,er,
     el('div',{class:'actions'},names[p.k]&&el('button',{class:'b x',type:'button',onclick:()=>{run('name',{k:p.k,name:''});$('dlg').close()}},tr('Clear name','Tirar nome')),el('button',{class:'b',type:'button',onclick:()=>$('dlg').close()},tr('Cancel','Cancelar')),ok)));i.oninput();i.select()}
+/* Moves to the Recycle Bin only after showing exactly what goes. */
+const item=(p,s,b)=>el('li',{},b&&badge(b),el('span',{},el('b',{},p.name),el('small',{},s)),p.bytes>0&&el('em',{},size(p.bytes)));
+function toBin(ps){const one=ps.length===1,alone=ps.filter(p=>p.bk[0]==='none'||p.bk[0]==='pending').length,sum=ps.reduce((s,p)=>s+(p.bytes||0),0);
+  const no=el('button',{class:'b',autofocus:true,onclick:()=>$('dlg').close()},tr('Cancel','Cancelar')),ok=el('button',{class:'b x',onclick:async()=>{no.disabled=ok.disabled=true;ok.lastChild.textContent=tr('Moving…','Movendo…');
+    const name=new Map(ps.map(p=>[p.k,p])),r=await run('trash',{ks:ps.map(p=>p.k)});if(!r){$('dlg').close();return}
+    if(r.moved.length)toast(r.moved.length===1?tr('1 project moved to the Recycle Bin.','1 projeto foi para a Lixeira.'):tr(`${r.moved.length} projects moved to the Recycle Bin.`,`${r.moved.length} projetos foram para a Lixeira.`));
+    if(!r.failed.length){$('dlg').close();return}
+    dialog(el('h2',{},tr('Some projects were not moved','Alguns projetos não foram movidos')),el('p',{},tr('They are still in the same place and in your list.','Continuam no mesmo lugar e na sua lista.')),el('ul',{class:'what'},r.failed.map(f=>item(name.get(f.k),f.error,['missing','']))),el('div',{class:'actions'},el('button',{class:'b p',autofocus:true,onclick:()=>$('dlg').close()},'OK')))}},ic('trash'),tr('Move to the Recycle Bin','Mover para a Lixeira'));
+  dialog(el('h2',{},one?tr(`Move “${ps[0].name}” to the Recycle Bin?`,`Mover “${ps[0].name}” para a Lixeira?`):tr(`Move ${ps.length} projects to the Recycle Bin?`,`Mover ${ps.length} projetos para a Lixeira?`)),
+    el('p',{},(sum?size(sum)+'. ':'')+(one?tr('The folder goes to the Windows Recycle Bin, where you can restore it, and the project leaves your list.','A pasta vai para a Lixeira do Windows, de onde dá para restaurar, e o projeto sai da sua lista.'):tr('The folders go to the Windows Recycle Bin, where you can restore them, and the projects leave your list.','As pastas vão para a Lixeira do Windows, de onde dá para restaurar, e os projetos saem da sua lista.'))),
+    alone>0&&el('p',{class:'alone'},one?tr('It has work that exists only on this PC.','Tem trabalho que só existe neste PC.'):tr(`${alone} of them have work that exists only on this PC.`,`${alone} deles têm trabalho que só existe neste PC.`)),
+    el('ul',{class:'what',tabindex:'0','aria-label':tr('Projects that will be moved','Projetos que vão ser movidos')},ps.map(p=>item(p,p.path,p.bk))),el('div',{class:'actions'},no,ok))}
 async function settings(){const c=await run('settings',{});if(!c)return;
   const op=(k,r,s)=>{const b=el('button',{class:'op',role:'switch','aria-checked':String(c[k]),onclick:async()=>{const n=await run('settings',{[k]:b.getAttribute('aria-checked')!=='true'});if(n)b.setAttribute('aria-checked',String(n[k]))}},el('span',{},r,el('small',{},s)),el('span',{class:'ch'},el('i')));return b};
   const lang=el('div',{class:'op'},el('span',{},tr('Language','Idioma'),el('small',{},tr('For the window, the tray and the messages.','Da janela, da bandeja e das mensagens.'))),el('span',{class:'seg',role:'group','aria-label':tr('Language','Idioma')},[['en','English'],['pt','Português']].map(([k,r])=>el('button',{lang:k,'aria-pressed':String(c.lang===k),onclick:async()=>{if(!await run('settings',{lang:k}))return;setLang(k);draw();showSync();if(current)show();await settings();$('dlg').querySelector(`[lang=${k}]`).focus()}},r))));
@@ -244,5 +258,5 @@ addEventListener('keydown',e=>{if((e.ctrlKey&&(e.key==='k'||e.key==='f'))||(e.ke
 addEventListener('contextmenu',e=>{const l=e.target.closest('.row');if(!e.target.closest('input,pre,dd,.desc'))e.preventDefault();if(l){openProject(l.dataset.k)}});
 addEventListener('focus',()=>{if(current)call('detail',{k:current,check:true}).catch(()=>{})});
 setInterval(showSync,30000);
-Promise.all(links).then(async()=>{const e=await call('state');PS=e.projects;procs=Object.fromEntries(e.procs.map(p=>[p.id,p]));names=e.names;version=e.version;setLang(e.lang);file=e.file||file;setRoot(e.root);marks=new Set(e.marked);sync=e.sync;
+Promise.all(links).then(async()=>{const e=await call('state');PS=e.projects;procs=Object.fromEntries(e.procs.map(p=>[p.id,p]));names=e.names;version=e.version;$('ver').textContent='v'+version;setLang(e.lang);file=e.file||file;setRoot(e.root);marks=new Set(e.marked);sync=e.sync;
   if(!cats().includes(view.slice(2))&&findView(view)[0]!==view)view='all';measured=null;buildIndex();draw();showSync();if(view==='space')readDisks();document.documentElement.dataset.ready='1'}).catch(e=>toast(tr('Could not open the list: ','Não consegui abrir a lista: ')+e));

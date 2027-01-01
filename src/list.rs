@@ -139,6 +139,83 @@ pub fn root_of(text: &str) -> Option<PathBuf> {
     let r = v.get("root").or_else(|| v.get("raiz"))?.as_str()?.trim();
     (!r.is_empty()).then(|| PathBuf::from(r.replace('/', "\\")))
 }
+/// Takes projects out of the text of the list and leaves every other character as you wrote it.
+/// Also returns what was taken out.
+pub fn without(text: &str, ks: &[String]) -> Option<(String, Map<String, Value>)> {
+    let b = text.as_bytes();
+    let blank = |mut i: usize| {
+        while b.get(i).is_some_and(u8::is_ascii_whitespace) {
+            i += 1;
+        }
+        i
+    };
+    // Where the value that starts at `i` ends.
+    let end = |mut i: usize| {
+        let (mut depth, mut quoted) = (0, false);
+        while let Some(c) = b.get(i) {
+            match c {
+                b'\\' if quoted => i += 1,
+                b'"' => quoted = !quoted,
+                _ if quoted => {}
+                b'{' | b'[' => depth += 1,
+                b'}' | b']' if depth == 0 => return i,
+                b'}' | b']' => depth -= 1,
+                b',' if depth == 0 => return i,
+                _ => {}
+            }
+            i += 1;
+        }
+        i
+    };
+    // The fields of the object that starts at `i`: name, start, start of the value, end.
+    let fields = |i: usize| {
+        let (mut v, mut i) = (vec![], blank(i + 1));
+        while b.get(i) == Some(&b'"') {
+            let mut q = i + 1;
+            while *b.get(q)? != b'"' {
+                q += if b[q] == b'\\' { 2 } else { 1 };
+            }
+            let name: String = serde_json::from_str(text.get(i..=q)?).ok()?;
+            let val = blank(blank(q + 1) + 1);
+            let e = end(val);
+            v.push((name, i, val, val + text.get(val..e)?.trim_end().len()));
+            i = if b.get(e) == Some(&b',') { blank(e + 1) } else { e };
+        }
+        Some(v)
+    };
+    let whole: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let field = if whole.get("projects").is_some() { "projects" } else { "projetos" };
+    let list = fields(text.find('{')?)?.into_iter().find(|f| f.0 == field)?.2;
+    let ps = fields(list)?;
+    let (mut out, mut at, mut kept) = (String::new(), 0, None);
+    for (n, p) in ps.iter().enumerate() {
+        if !ks.contains(&p.0) {
+            kept = Some(n);
+            continue;
+        }
+        // Cuts up to the next project. For the last ones, cuts from the end of the last one kept.
+        let (from, to) = match (ps[n + 1..].iter().any(|x| !ks.contains(&x.0)), kept) {
+            (true, _) => (p.1, ps[n + 1].1),
+            (false, Some(k)) => (ps[k].3, p.3),
+            (false, None) => (ps[0].1, p.3),
+        };
+        if from >= at {
+            out.push_str(text.get(at..from)?);
+        }
+        at = to;
+    }
+    out.push_str(text.get(at..)?);
+    // Only trusts the cut if the rest of the list is exactly the same.
+    let (mut expected, mut taken) = (whole, Map::new());
+    let m = expected.get_mut(field)?.as_object_mut()?;
+    for k in ks {
+        if let Some(v) = m.shift_remove(k) {
+            taken.insert(k.clone(), v);
+        }
+    }
+    let now: Value = serde_json::from_str(out.trim_start_matches('\u{feff}')).ok()?;
+    (now == expected).then_some((out, taken))
+}
 fn field_error(s: &str, old: bool) -> String {
     match FIELD.captures(s) {
         Some(c) if &c[1] == "unknown" => tr!("unknown field “{}”.", "não conheço o campo “{}”.", shown(&c[2], old)),
@@ -355,6 +432,21 @@ mod tests {
         let (l, a) = parse_list(bad).unwrap();
         assert_eq!(l.keys().collect::<Vec<_>>(), ["y"]);
         assert!(a[0].contains("“color”") && a[1].contains("“name”") && a[2].contains("“Go”"), "{a:?}");
+    }
+    #[test]
+    fn takes_projects_out_and_keeps_the_text() {
+        let t = "\u{feff}{ \"root\": \"D:/X\",\n \"projects\": {\n  \"a\": {\"name\": \"A, \\\"}{\", \"x\": [1, {\"b\": 2}]},\n  \"b\\u0041\": {\"n\":1},\n\n  \"c\": { \"name\" : \"ção\" },\n  \"d\": {}\n }, \"z\": 1}\n";
+        let cut = |ks: &[&str]| without(t, &ks.iter().map(|k| k.to_string()).collect::<Vec<_>>()).unwrap();
+        assert_eq!(cut(&[]).0, t);
+        assert_eq!(cut(&["bA"]).0, t.replace("\"b\\u0041\": {\"n\":1},\n\n  ", ""));
+        assert_eq!(cut(&["d"]).0, t.replace(",\n  \"d\": {}", ""));
+        assert_eq!(cut(&["d"]).1["d"], serde_json::json!({}));
+        // Every combination has to keep the others the same; `without` checks that and returns nothing if not.
+        for n in 0..16 {
+            let ks: Vec<_> = ["a", "bA", "c", "d"].into_iter().enumerate().filter(|(i, _)| n >> i & 1 == 1).map(|x| x.1).collect();
+            assert_eq!(cut(&ks).1.len(), ks.len());
+        }
+        assert!(without("{\"projects\": {", &[]).is_none());
     }
     #[test]
     fn old_portuguese_list() {

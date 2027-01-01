@@ -13,11 +13,12 @@
 - **Shows the disk space** of each project, separating your own files from dependencies and generated ones.
 - **Sorts by date, name or size**, in both directions, with search and categories.
 - **Points out what has no backup**: projects without Git, only on this PC or with commits that were not pushed.
+- **Moves projects to the Recycle Bin**, after showing exactly what will go and what exists only on this PC.
 - **Reads the list from a single file.** Save `projects.json` and the screen changes right away. Edit it by hand or ask an AI agent to.
 - **Speaks English and Portuguese.** English is the default; change it in Settings.
 - **Is light.** Made in Rust with Tauri. When you close the window, a single process of about 16 MB stays in the tray.
 
-Omnia never looks for projects on its own, never deletes folders, and has no account and no telemetry. If you list GitHub projects, it uses your own GitHub CLI to fetch their data.
+Omnia never looks for projects on its own, moves a folder to the Recycle Bin only when you confirm it, and has no account and no telemetry. If you list GitHub projects, it uses your own GitHub CLI to fetch their data.
 
 ## Screenshots
 
