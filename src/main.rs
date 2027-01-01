@@ -426,6 +426,10 @@ fn open(a: State<Ap>, k: Option<String>, id: Option<String>, what: Option<String
     let p = match what.as_deref() {
         Some("list") => list_file(&a.dir),
         Some("help") => help_file(&a.dir),
+        Some("github") => {
+            let u = k.and_then(|k| a.d.lock().unwrap().scans.get(&k)?.git.as_ref()?.github_page());
+            return open_url(&u.ok_or_else(|| tr!("No address.", "Sem endereço."))?);
+        }
         _ => {
             let (p, g) = {
                 let d = a.d.lock().unwrap();

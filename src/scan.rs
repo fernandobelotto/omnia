@@ -27,12 +27,17 @@ static README: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(readme|leia
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?-->").unwrap());
 static REMOTE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:[a-z+]+://)?(?:[^@/]*@)?[^/:]+(?::\d+/|[/:])(.+?)(?:\.git)?/?$").unwrap());
+static HOST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:[a-z+]+://)?(?:[^@/]*@)?(?:www\.|ssh\.)?([^/:]+)[/:]").unwrap());
+static SLUG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\w.-]+/[\w.-]+$").unwrap());
 
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
 pub struct Git {
     pub commits: u64,
     pub branch: String,
     pub remote: Option<String>,
+    /// Site of the remote, such as "github.com". Empty in caches made before version 1.6.
+    #[serde(default)]
+    pub host: String,
     pub pending: Option<u64>,
     pub changed: Option<u64>,
     #[serde(default)]
@@ -101,13 +106,24 @@ fn git(p: &Path, args: &[&str]) -> Option<String> {
 pub fn repo_slug(url: &str) -> String {
     REMOTE.captures(url).map(|c| c[1].to_string()).unwrap_or_else(|| url.to_string())
 }
+pub fn host_of(url: &str) -> String {
+    HOST.captures(url).map(|c| c[1].to_lowercase()).unwrap_or_default()
+}
+impl Git {
+    /// Page of the repository, only when the remote really is on GitHub.
+    pub fn github_page(&self) -> Option<String> {
+        self.remote.as_ref().filter(|r| self.host == "github.com" && SLUG.is_match(r)).map(|r| format!("https://github.com/{r}"))
+    }
+}
 pub fn git_info(p: &Path) -> Option<Git> {
     if !p.join(".git").exists() {
         return None;
     }
     let num = |s: Option<String>| s.and_then(|s| s.trim().parse::<u64>().ok());
     let commits = num(git(p, &["rev-list", "--count", "HEAD"])).unwrap_or(0);
-    let remote = git(p, &["remote", "get-url", "origin"]).filter(|s| !s.is_empty()).map(|u| repo_slug(&u));
+    let url = git(p, &["remote", "get-url", "origin"]).filter(|s| !s.is_empty());
+    let host = url.as_deref().map(host_of).unwrap_or_default();
+    let remote = url.map(|u| repo_slug(&u));
     let has = git(p, &["for-each-ref", "--count=1", "refs/remotes"]).is_some_and(|s| !s.is_empty());
     let pending = (remote.is_some() && has && commits > 0)
         .then(|| num(git(p, &["rev-list", "--count", "HEAD", "--not", "--remotes"])).unwrap_or(0));
@@ -116,6 +132,7 @@ pub fn git_info(p: &Path) -> Option<Git> {
         commits,
         branch: git(p, &["branch", "--show-current"]).unwrap_or_default(),
         remote,
+        host,
         pending,
         changed: git(p, &["status", "--porcelain"]).map(|s| s.lines().count() as u64),
         log: log.lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.into(), b.into())).collect(),
@@ -334,6 +351,16 @@ mod tests {
     fn remote_without_credentials() {
         for u in ["https://github.com/a/b.git", "git@github.com:a/b.git", "https://x:secret@github.com/a/b", "ssh://git@github.com/a/b.git"] {
             assert_eq!(repo_slug(u), "a/b", "{u}");
+        }
+    }
+    #[test]
+    fn github_page_only_for_github() {
+        let page = |u: &str| Git { remote: Some(repo_slug(u)), host: host_of(u), ..Default::default() }.github_page();
+        for u in ["https://github.com/a/b.git", "git@github.com:a/b.git", "https://x:secret@GitHub.com/a/b", "ssh://git@github.com/a/b.git", "ssh://git@ssh.github.com:443/a/b.git", "https://www.github.com/a/b"] {
+            assert_eq!(page(u).as_deref(), Some("https://github.com/a/b"), "{u}");
+        }
+        for u in ["https://gitlab.com/a/b.git", "git@example.com:a/b.git", "https://github.com.example.com/a/b", "https://example.com/github.com/a", "C:/work/b.git", "../b.git"] {
+            assert_eq!(page(u), None, "{u}");
         }
     }
     #[test]

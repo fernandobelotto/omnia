@@ -2,6 +2,16 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2027-01-01
+
+### Added
+
+- **Open on GitHub**, next to **Copy path**, in projects whose folder is connected to GitHub. The repository name in the details opens it too.
+
+### Fixed
+
+- Repositories on other sites are no longer labeled as GitHub in the details.
+
 ## [1.5.0] - 2027-01-01
 
 Version 1.4.0 was not published; its changes are here.

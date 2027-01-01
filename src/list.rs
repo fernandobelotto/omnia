@@ -291,6 +291,9 @@ pub struct View {
     modified: Option<u64>,
     secrets: Vec<String>,
     remote: Option<String>,
+    /// Page on GitHub, when the folder has one.
+    web: Option<String>,
+    elsewhere: bool,
     branch: String,
     pub bk: (String, String, String),
     actions: Vec<ActionView>,
@@ -395,6 +398,8 @@ pub fn build_view(k: &str, e: &Entry, l: Option<&Scan>, repos: &HashMap<String, 
             t.secrets = l.secrets.clone();
         }
         t.remote = l.git.as_ref().and_then(|g| g.remote.clone());
+        t.web = l.git.as_ref().and_then(|g| g.github_page());
+        t.elsewhere = l.git.as_ref().is_some_and(|g| !g.host.is_empty() && g.host != "github.com");
         t.branch = l.git.as_ref().map(|g| g.branch.clone()).unwrap_or_default();
     }
     t.bk = if t.missing {

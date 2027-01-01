@@ -131,7 +131,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stro
 .photos button{height:168px;flex:none;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:var(--raised)}
 .photos img{height:100%;max-width:420px;display:block;object-fit:cover}
 dl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:9px 16px;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
-dt{color:var(--faint)}dd{overflow-wrap:anywhere;user-select:text}dd .st{display:inline-block;vertical-align:-2px;margin-right:7px}dd span{color:var(--faint)}
+dt{color:var(--faint)}dd{overflow-wrap:anywhere;user-select:text}dd .st{display:inline-block;vertical-align:-2px;margin-right:7px}dd span{color:var(--faint)}dd a{cursor:pointer;border-radius:3px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}dd a:hover{text-decoration-color:currentColor}
 .tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-top:30px}
 .tabs button{height:32px;color:var(--faint);font-weight:500;border-bottom:1.5px solid transparent;margin-bottom:-1px}
 .tabs button:hover{color:var(--text)}.tabs button[aria-selected=true]{color:var(--text);border-color:var(--text)}

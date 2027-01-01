@@ -146,7 +146,7 @@ async function openProject(k,focus){
 function closeProject(){const k=current;current=null;$('panes').classList.remove('d');$('det').hidden=true;$('det').replaceChildren();list();if(k)focusRow(k)}
 function show(){const p=project(current),d=$('det');if(!p){if(current)closeProject();return}
   const L=[[tr('Backup','Cópia'),[badge(p.bk),p.bk[1],el('span',{},' · '+p.bk[2])]],
-    p.remote&&['GitHub',[p.remote,p.branch&&el('span',{},' · '+p.branch)]],
+    p.remote&&[p.elsewhere?'Git':'GitHub',[p.web?el('a',{role:'link',tabindex:0,title:tr('Open on GitHub','Abrir no GitHub'),onclick:()=>getSelection().isCollapsed&&onGitHub(p),onkeydown:e=>{if(e.key==='Enter')onGitHub(p)}},p.remote):p.remote,p.branch&&el('span',{},' · '+p.branch)]],
     p.mod&&[p.place==='github'?tr('Last push','Último envio'):tr('Last edit','Última edição'),longDate(p.mod)],
     p.bytes!=null&&[tr('Size','Tamanho'),[size(p.bytes),p.files!=null&&el('span',{},' · '+plural(p.files,...tr(['file','files'],['arquivo','arquivos']))+(p.own!=null&&p.bytes-p.own>2e7?', '+size(p.own)+tr(' without dependencies',' sem dependências'):''))]],
     p.tech.length>0&&[tr('Built with','Feito com'),p.tech.join(', ')],
@@ -160,6 +160,7 @@ function show(){const p=project(current),d=$('det');if(!p){if(current)closeProje
       p.img.length>0&&el('div',{class:'photos'},p.img.map((m,i)=>el('button',{'aria-label':tr('Enlarge image ','Ampliar imagem ')+(i+1),onclick:()=>{const im=$('photo').querySelector('img');im.src=MID+m;im.alt=p.name;$('photo').showModal()}},el('img',{src:MID+m,alt:''})))),
       el('dl',{},L.flatMap(([a,b])=>[el('dt',{},a),el('dd',{},b)])),el('div',{id:'tabs'})));
   actions();terminals();tabs()}
+const onGitHub=p=>run('open',{k:p.k,what:'github'});
 function actions(){const p=project(current),d=$('actions');if(!p||!d)return;const f=[],single=p.actions.length===1;
   p.actions.forEach((a,i)=>{const id=p.k+'#'+i,s=procs[id];
     if(alive(s)){if(s.url)f.push(el('button',{class:'b p',onclick:()=>run('open',{id})},ic('outside'),single?tr('Open in browser','Abrir no navegador'):tr('Open: ','Abrir: ')+a.name));
@@ -167,8 +168,9 @@ function actions(){const p=project(current),d=$('actions');if(!p||!d)return;cons
     else if(!p.missing)f.push(el('button',{class:'b'+(i?'':' p'),disabled:a.blocked,title:a.blocked?tr('A file needed to start is missing','Falta um arquivo para iniciar'):a.text,onclick:()=>launch(p,i)},svg(PLAY,12,'solid'),a.name))});
   if(p.missing)f.push(el('button',{class:'b x',onclick:()=>offList([p])},ic('x'),tr('Take off the list…','Tirar da lista…')),el('button',{class:'b',onclick:()=>run('open',{what:'list'})},ic('file'),tr('Open the list','Abrir a lista')));
   else f.push(p.place==='github'?el('button',{class:'b p',onclick:()=>run('open',{k:p.k})},ic('outside'),tr('Open on GitHub','Abrir no GitHub')):el('button',{class:'b',onclick:()=>run('open',{k:p.k})},ic('folder'),tr('Open folder','Abrir pasta')),
-    el('button',{class:'b',title:p.path,onclick:()=>copy(p.path,tr('Copied.','Copiado.'))},ic('copy'),p.place==='github'?tr('Copy address','Copiar endereço'):tr('Copy path','Copiar caminho')));
-  d.replaceChildren(...f);
+    el('button',{class:'b',title:p.path,onclick:()=>copy(p.path,tr('Copied.','Copiado.'))},ic('copy'),p.place==='github'?tr('Copy address','Copiar endereço'):tr('Copy path','Copiar caminho')),
+    p.web&&el('button',{class:'b',title:p.web,onclick:()=>onGitHub(p)},ic('outside'),tr('Open on GitHub','Abrir no GitHub')));
+  d.replaceChildren(...f.filter(Boolean));
   const hint=p.actions.map(a=>a.hint).filter(Boolean).join(' ')||p.note;
   $('notes').replaceChildren(...[hint&&el('p',{class:'hint'},hint),
     marks.has(p.k)&&el('div',{class:'note v'},el('p',{},tr('Marked for removal. Nothing was deleted yet.','Marcado para remover. Nada foi apagado ainda.')),el('button',{class:'b',onclick:()=>mark(p,false)},tr('Undo','Desfazer')),!p.missing&&el('button',{class:'b x',onclick:()=>toBin([p])},ic('trash'),tr('Recycle Bin…','Lixeira…'))),
