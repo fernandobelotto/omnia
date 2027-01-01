@@ -398,7 +398,7 @@ pub fn build_view(k: &str, e: &Entry, l: Option<&Scan>, repos: &HashMap<String, 
         t.branch = l.git.as_ref().map(|g| g.branch.clone()).unwrap_or_default();
     }
     t.bk = if t.missing {
-        triple("missing", tr!("Folder not found", "Pasta não encontrada"), tr!("The folder is no longer at this path. Fix it in the project list.", "A pasta não está mais neste endereço. Corrija na lista de projetos."))
+        triple("missing", tr!("Folder not found", "Pasta não encontrada"), tr!("The folder is no longer at this path.", "A pasta não está mais neste endereço."))
     } else if l.is_none() && e.backup.is_none() {
         triple("reading", tr!("Reading the folder", "Lendo a pasta"), tr!("This folder is still being read.", "Ainda estou lendo esta pasta."))
     } else {

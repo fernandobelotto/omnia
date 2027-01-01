@@ -50,7 +50,8 @@ Version 1.0 used Portuguese names (`projetos.json`, `nome`, `pasta`, `acoes`). T
 ## Other files
 
 - `names.json`: new names you chose. `remove.json`: projects marked for removal. Marking and naming only store the choice; no folder changes.
-- `removed.json`: the entries of the projects you moved to the Recycle Bin. If you restore a folder, copy its entry back to the list.
+- `favorites.json`: the projects you starred.
+- `removed.json`: the entries of the projects you moved to the Recycle Bin or took off the list. If you restore a folder, copy its entry back to the list.
 - `config.json`: app settings. `cache.json`, `github.json`, `media\`, `webview\`: made by the app; you can delete them while it is closed.
 
 ## Optional programs

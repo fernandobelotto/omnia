@@ -12,6 +12,7 @@
 - **Starts and stops projects** in one click, with a built-in terminal and a button to open them in the browser.
 - **Shows the disk space** of each project, separating your own files from dependencies and generated ones.
 - **Sorts by date, name or size**, in both directions, with search and categories.
+- **Keeps your favorites at hand**: star a project and find it in Favorites.
 - **Points out what has no backup**: projects without Git, only on this PC or with commits that were not pushed.
 - **Moves projects to the Recycle Bin**, after showing exactly what will go and what exists only on this PC.
 - **Reads the list from a single file.** Save `projects.json` and the screen changes right away. Edit it by hand or ask an AI agent to.

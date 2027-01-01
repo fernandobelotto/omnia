@@ -50,7 +50,8 @@ A versão 1.0 usava nomes em português (`projetos.json`, `nome`, `pasta`, `acoe
 ## Outros arquivos
 
 - `names.json`: nomes novos que você escolheu. `remove.json`: projetos marcados para remover. Marcar e dar nome só guardam a escolha; nenhuma pasta muda.
-- `removed.json`: os blocos dos projetos que você mandou para a Lixeira. Se restaurar uma pasta, copie o bloco dela de volta para a lista.
+- `favorites.json`: os projetos que você marcou com a estrela.
+- `removed.json`: os blocos dos projetos que você mandou para a Lixeira ou tirou da lista. Se restaurar uma pasta, copie o bloco dela de volta para a lista.
 - `config.json`: ajustes do app. `cache.json`, `github.json`, `media\`, `webview\`: feitos pelo app; podem ser apagados com ele fechado.
 
 ## Programas opcionais

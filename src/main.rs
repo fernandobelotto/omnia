@@ -69,6 +69,7 @@ struct Data {
     repos: HashMap<String, Repo>,
     names: serde_json::Map<String, Value>,
     marked: Vec<String>,
+    starred: Vec<String>,
     queue: VecDeque<String>,
     queued: HashSet<String>,
     sync: SyncState,
@@ -324,15 +325,20 @@ impl App {
     fn read_choices(&self) {
         let names: Option<serde_json::Map<String, Value>> = read_json(&pick(&self.dir, "names.json", "nomes.json"));
         let marks: Option<Vec<String>> = read_json(&pick(&self.dir, "remove.json", "remover.json"));
-        let (a, b) = {
+        let stars: Option<Vec<String>> = read_json(&self.dir.join("favorites.json"));
+        let (a, b, c) = {
             let mut d = self.d.lock().unwrap();
-            (names.filter(|n| *n != d.names).inspect(|n| d.names = n.clone()), marks.filter(|m| *m != d.marked).inspect(|m| d.marked = m.clone()))
+            (names.filter(|n| *n != d.names).inspect(|n| d.names = n.clone()), marks.filter(|m| *m != d.marked).inspect(|m| d.marked = m.clone()),
+                stars.filter(|s| *s != d.starred).inspect(|s| d.starred = s.clone()))
         };
         if let Some(n) = a {
             self.emit("names", n);
         }
         if let Some(m) = b {
             self.emit("marked", m);
+        }
+        if let Some(s) = c {
+            self.emit("starred", s);
         }
     }
     fn watch(self: Arc<Self>) {
@@ -356,7 +362,7 @@ impl App {
             if ns.contains("projects.json") || ns.contains("projetos.json") {
                 self.reload(false);
             }
-            if ["names.json", "nomes.json", "remove.json", "remover.json"].iter().any(|n| ns.contains(*n)) {
+            if ["names.json", "nomes.json", "remove.json", "remover.json", "favorites.json"].iter().any(|n| ns.contains(*n)) {
                 self.read_choices();
             }
         }
@@ -371,7 +377,7 @@ impl App {
     }
 }
 
-/// Held while names and marks change, so that the file always ends up with the latest ones.
+/// Held while names, marks and favorites change, so that the file always ends up with the latest ones.
 static CHOICES: Mutex<()> = Mutex::new(());
 
 /* ---------- requests from the screen ---------- */
@@ -380,7 +386,7 @@ type Res<T = ()> = Result<T, String>;
 #[tauri::command(async)]
 fn state(a: State<Ap>) -> Value {
     let d = a.d.lock().unwrap();
-    json!({"projects": a.views(&d), "procs": a.procs.all(), "names": d.names, "marked": d.marked, "sync": d.sync,
+    json!({"projects": a.views(&d), "procs": a.procs.all(), "names": d.names, "marked": d.marked, "starred": d.starred, "sync": d.sync,
         "root": a.root(), "version": env!("CARGO_PKG_VERSION"),
         "lang": a.cfg.lock().unwrap().lang, "file": list_file(&a.dir).file_name().map(|n| n.to_string_lossy().into_owned())})
 }
@@ -458,24 +464,33 @@ fn name(a: State<Ap>, k: String, name: String) -> Res {
     a.emit("names", m);
     Ok(())
 }
-/// Only stores the mark. Nothing moves until `trash` is asked for.
-#[tauri::command(async)]
-fn mark(a: State<Ap>, k: String, on: bool) -> Res {
+/// Puts a project in one of the saved lists of choices, or takes it out.
+fn choose(a: &App, k: String, on: bool, of: fn(&mut Data) -> &mut Vec<String>, file: &Path, ev: &str) -> Res {
     let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
     let m = {
         let mut d = a.d.lock().unwrap();
         if !d.list.contains_key(&k) {
             return Err(tr!("Unknown project.", "Projeto desconhecido."));
         }
-        d.marked.retain(|x| *x != k);
+        let l = of(&mut d);
+        l.retain(|x| *x != k);
         if on {
-            d.marked.push(k);
+            l.push(k);
         }
-        d.marked.clone()
+        l.clone()
     };
-    save(&pick(&a.dir, "remove.json", "remover.json"), &m, true)?;
-    a.emit("marked", m);
+    save(file, &m, true)?;
+    a.emit(ev, m);
     Ok(())
+}
+/// Only stores the mark. Nothing moves until `trash` is asked for.
+#[tauri::command(async)]
+fn mark(a: State<Ap>, k: String, on: bool) -> Res {
+    choose(&a, k, on, |d| &mut d.marked, &pick(&a.dir, "remove.json", "remover.json"), "marked")
+}
+#[tauri::command(async)]
+fn star(a: State<Ap>, k: String, on: bool) -> Res {
+    choose(&a, k, on, |d| &mut d.starred, &a.dir.join("favorites.json"), "starred")
 }
 /// Whether `x` is the folder `real` or is somewhere inside it. `real` is already canonical.
 fn holds(real: &Path, x: &Path) -> bool {
@@ -516,6 +531,51 @@ fn can_trash(a: &App, k: &str) -> Res<PathBuf> {
     }
     Ok(p)
 }
+/// Takes projects out of the list and keeps their entries in `removed.json`. Folders are not touched.
+fn leave_list(a: &App, ks: &[String], broken: String) -> Res {
+    let file = list_file(&a.dir);
+    // Always reads the file again: it may have been edited in the meantime.
+    let (text, taken) = list::without(&fs::read_to_string(&file).map_err(|e| e.to_string())?, ks).ok_or(broken)?;
+    let kept = a.dir.join("removed.json");
+    let mut all: serde_json::Map<String, Value> = read_json(&kept).unwrap_or_default();
+    all.extend(taken);
+    save(&kept, &all, true)?;
+    let t = file.with_extension("json.new");
+    fs::write(&t, text).and_then(|_| fs::rename(&t, &file)).map_err(|e| tr!("Could not save {}: {e}", "Não consegui salvar {}: {e}", file.display()))?;
+    let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    let (m, n, s) = {
+        let mut d = a.d.lock().unwrap();
+        let before = d.starred.len();
+        d.starred.retain(|x| !ks.contains(x));
+        d.marked.retain(|x| !ks.contains(x));
+        d.names.retain(|x, _| !ks.contains(x));
+        (d.marked.clone(), d.names.clone(), (d.starred.len() != before).then(|| d.starred.clone()))
+    };
+    save(&pick(&a.dir, "remove.json", "remover.json"), &m, true)?;
+    save(&pick(&a.dir, "names.json", "nomes.json"), &n, true)?;
+    if let Some(s) = &s {
+        save(&a.dir.join("favorites.json"), s, true)?;
+    }
+    a.reload(false);
+    a.emit("marked", m);
+    a.emit("names", n);
+    if let Some(s) = s {
+        a.emit("starred", s);
+    }
+    Ok(())
+}
+/// For projects whose folder is gone. No file is deleted.
+#[tauri::command(async)]
+fn unlist(a: State<Ap>, ks: Vec<String>) -> Res {
+    let root = a.root();
+    for k in &ks {
+        let p = a.d.lock().unwrap().list.get(k).ok_or_else(|| tr!("Unknown project.", "Projeto desconhecido."))?.path(&root);
+        if p.is_none_or(|p| scan::is_wsl(&p) || p.exists()) {
+            return Err(tr!("The folder of {k} exists. Nothing was changed.", "A pasta de {k} existe. Nada foi alterado."));
+        }
+    }
+    leave_list(&a, &ks, tr!("The list has an error. Fix it first.", "A lista está com erro. Corrija antes."))
+}
 /// Moves folders to the Recycle Bin and takes those projects out of the list.
 #[tauri::command(async)]
 fn trash(a: State<Ap>, ks: Vec<String>) -> Res<Value> {
@@ -537,26 +597,7 @@ fn trash(a: State<Ap>, ks: Vec<String>) -> Res<Value> {
         }
     }
     if !moved.is_empty() {
-        // Read again: the file may have been edited in the meantime.
-        let (text, taken) = list::without(&read()?, &moved).ok_or_else(|| tr!("The folders are in the Recycle Bin, but the list has an error and was not changed.", "As pastas estão na Lixeira, mas a lista está com erro e não foi alterada."))?;
-        let kept = a.dir.join("removed.json");
-        let mut all: serde_json::Map<String, Value> = read_json(&kept).unwrap_or_default();
-        all.extend(taken);
-        save(&kept, &all, true)?;
-        let t = file.with_extension("json.new");
-        fs::write(&t, text).and_then(|_| fs::rename(&t, &file)).map_err(|e| tr!("Could not save {}: {e}", "Não consegui salvar {}: {e}", file.display()))?;
-        let _held = CHOICES.lock().unwrap_or_else(|e| e.into_inner());
-        let (m, n) = {
-            let mut d = a.d.lock().unwrap();
-            d.marked.retain(|x| !moved.contains(x));
-            d.names.retain(|x, _| !moved.contains(x));
-            (d.marked.clone(), d.names.clone())
-        };
-        save(&pick(&a.dir, "remove.json", "remover.json"), &m, true)?;
-        save(&pick(&a.dir, "names.json", "nomes.json"), &n, true)?;
-        a.reload(false);
-        a.emit("marked", m);
-        a.emit("names", n);
+        leave_list(&a, &moved, tr!("The folders are in the Recycle Bin, but the list has an error and was not changed.", "As pastas estão na Lixeira, mas a lista está com erro e não foi alterada."))?;
     }
     Ok(json!({"moved": moved, "failed": failed}))
 }
@@ -775,7 +816,7 @@ fn main() {
                 None => tauri::http::Response::builder().status(404).body(vec![]).unwrap(),
             }
         })
-        .invoke_handler(tauri::generate_handler![state, detail, start, stop, open, name, mark, trash, refresh, disks, settings, quit])
+        .invoke_handler(tauri::generate_handler![state, detail, start, stop, open, name, mark, star, trash, unlist, refresh, disks, settings, quit])
         .setup(move |ap| {
             let h = ap.handle().clone();
             let _ = bridge.set(h.clone());

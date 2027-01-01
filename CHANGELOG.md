@@ -2,6 +2,24 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2027-01-01
+
+Version 1.4.0 was not published; its changes are here.
+
+### Added
+
+- Favorites: click the star of a project, in the list or in its own panel, and find them all in **Favorites**, in the menu. They are kept in `favorites.json`.
+- Projects whose folder is gone can now be taken off the list from the app: one at a time, or all at once in **Folder not found**. No file is deleted, and their entries are kept in `removed.json`.
+
+### Changed
+
+- **Copy path** is now a button next to **Open folder**, instead of being inside the menu with the three dots.
+
+### Fixed
+
+- A long root folder path no longer breaks the header of the list.
+- Long names in the menu no longer spill out of it when the window is narrow.
+
 ## [1.3.0] - 2026-12-31
 
 Version 1.2.0 was not published; its changes are here.

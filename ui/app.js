@@ -13,6 +13,7 @@ const I={
  reload:'<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.7h-2.7"/>',cfg:'<path d="M2.5 5h6M12 5h1.5M2.5 11H4M7.5 11h6"/><circle cx="10.2" cy="5" r="1.6"/><circle cx="5.8" cy="11" r="1.6"/>',
  mini:'<path d="M4 8h8"/>',maxi:'<rect x="4" y="4" width="8" height="8" rx="1"/>',pencil:'<path d="M10.5 3 13 5.5 5.5 13H3v-2.5z"/>',trash:'<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5"/>',copy:'<rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2"/><path d="M3 10.5V4.2C3 3.5 3.5 3 4.2 3h6.3"/>',
  disk:'<path d="M8 2.5A5.5 5.5 0 1 0 13.5 8H8z"/><path d="M10.5 2.6a5.5 5.5 0 0 1 2.9 2.9h-2.9z"/>',
+ star:'<path d="M8 2.2l1.75 3.6 3.95.55-2.87 2.76.7 3.93L8 11.15l-3.53 1.89.7-3.93L2.3 6.35l3.95-.55z"/>',
  sidebar:'<rect x="2.5" y="3" width="11" height="10" rx="1.8"/><path d="M9.5 3v10M5 6.5 6.5 8 5 9.5"/>'};
 const ic=n=>svg(I[n]),PLAY='<path d="M2 1l9 5-9 5z"/>',STOP='<rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/>';
 /* Backup state: the shape changes along with the color. */
@@ -31,7 +32,7 @@ const shortDate=m=>{if(!m)return'';const d=new Date(m);return d.toLocaleDateStri
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const plural=(n,a,b)=>`${n.toLocaleString(loc())} ${n===1?a:b}`;
 
-let PS=[],procs={},names={},marks=new Set(),sync={},current=null,detail=null,tab=null,requests=0,idx=new Map();
+let PS=[],procs={},names={},marks=new Set(),stars=new Set(),sync={},current=null,detail=null,tab=null,requests=0,idx=new Map();
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 let view=pref('view')||'all',where=pref('where')||'all',order=pref('order')||'date',reverse=pref('reverse')==='1';
 const folded=new Set();
@@ -42,17 +43,17 @@ const copy=(t,ok)=>navigator.clipboard.writeText(t).then(()=>toast(ok),()=>toast
 const alive=s=>s&&(s.st==='running'||s.st==='stopping'),active=p=>p.actions.map((a,i)=>procs[p.k+'#'+i]).filter(alive);
 
 /* ---------- sidebar ---------- */
-const VIEWS=[['all',['All','Todos'],()=>true],['running',['Running','Rodando'],p=>active(p).length>0],['start',['Can start','Para iniciar'],p=>p.actions.length>0],['space',['Space','Espaço'],p=>p.place!=='github']];
+const VIEWS=[['all',['All','Todos'],()=>true],['starred',['Favorites','Favoritos'],p=>stars.has(p.k)],['running',['Running','Rodando'],p=>active(p).length>0],['start',['Can start','Para iniciar'],p=>p.actions.length>0],['space',['Space','Espaço'],p=>p.place!=='github']];
 const ATTENTION=[['missing',['Folder not found','Pasta não encontrada'],p=>p.missing],['none',['No backup','Sem cópia'],p=>p.bk[0]==='none'],['pending',['Not pushed','Falta enviar'],p=>p.bk[0]==='pending'],['names',['New name','Nome novo'],p=>!!names[p.k]],['marks',['To remove','Para remover'],p=>marks.has(p.k)]];
 /* Categories appear in the same order as in the list file. */
 const cats=()=>[...new Set(PS.map(p=>p.cat))];
 const findView=v=>[...VIEWS,...ATTENTION].find(x=>x[0]===v)||(v.startsWith('c:')?[v,v.slice(2),p=>p.cat===v.slice(2)]:VIEWS[0]);
 function sidebar(){
-  const item=(v,r,f,glyph)=>{const n=v==='space'?size(tally().sum):PS.filter(f).length;return el('button',{class:'nav','aria-current':String(v===view&&!$('q').value),onclick:()=>go(v)},el('span',{class:'glyph'},glyph),say(r),el('span',{class:'num'},String(n)))};
+  const item=(v,r,f,glyph)=>{const n=v==='space'?size(tally().sum):PS.filter(f).length;return el('button',{class:'nav','aria-current':String(v===view&&!$('q').value),onclick:()=>go(v)},el('span',{class:'glyph'},glyph),el('span',{class:'cut',title:say(r)},say(r)),el('span',{class:'num'},String(n)))};
   const busy=PS.some(p=>active(p).length),at=ATTENTION.filter(([,,f])=>PS.some(f));
   const glyph={missing:()=>badge(['missing','']),none:()=>badge(['none','']),pending:()=>badge(['pending','']),names:()=>ic('pencil'),marks:()=>ic('trash')};
   const focus=document.activeElement?.closest?.('#menu')?[...$('menu').querySelectorAll('.nav')].indexOf(document.activeElement):-1;
-  $('menu').replaceChildren(...VIEWS.map(([v,r,f])=>item(v,r,f,v==='running'?(busy?el('i',{class:'pulse'}):badge(['thirdparty',''])):ic(v==='all'?'all':v==='space'?'disk':'play'))),
+  $('menu').replaceChildren(...VIEWS.map(([v,r,f])=>item(v,r,f,v==='running'?(busy?el('i',{class:'pulse'}):badge(['thirdparty',''])):ic(v==='all'?'all':v==='space'?'disk':v==='starred'?'star':'play'))),
     el('h2',{},tr('Categories','Categorias')),...cats().map(c=>item('c:'+c,c,p=>p.cat===c,ic('folder'))),
     ...(at.length?[el('h2',{},tr('Attention','Atenção')),...at.map(([v,r,f])=>item(v,r,f,glyph[v]()))]:[]));
   if(focus>=0)$('menu').querySelectorAll('.nav')[focus]?.focus()}
@@ -71,10 +72,12 @@ function visible(){const q=norm($('q').value.trim()).split(/\s+/).filter(Boolean
   /* Items without a date or a size always go last, in both directions. */
   v.sort(order==='name'?(a,b)=>s*nm(a,b):(a,b)=>!a[c]-!b[c]||s*((b[c]||0)-(a[c]||0))||nm(a,b));
   if(q.length)v.sort((a,b)=>norm(b.name).includes(q[0])-norm(a.name).includes(q[0]));return v}
+const starred=p=>{const on=stars.has(p.k);return{'aria-pressed':String(on),'aria-label':tr('Favorite: ','Favorito: ')+p.name,title:on?tr('Remove from favorites','Tirar dos favoritos'):tr('Add to favorites','Adicionar aos favoritos')}};
 function makeRow(p){const r=active(p),a=p.actions.findIndex(a=>!a.blocked);
   const bt=r.length?el('button',{class:'bt r',tabindex:-1,'aria-label':tr('Stop ','Parar ')+p.name,title:tr('Stop','Parar'),onclick:e=>{e.stopPropagation();r.forEach(s=>run('stop',{id:s.id}))}},svg(STOP,12,'solid')):a>=0?el('button',{class:'bt',tabindex:-1,'aria-label':`${p.actions[a].name}: ${p.name}`,title:p.actions[a].name,onclick:e=>{e.stopPropagation();openProject(p.k);launch(p,a)}},svg(PLAY,12,'solid')):el('span',{class:'vz'});
+  const s=el('button',{class:'bt s',tabindex:-1,...starred(p),onclick:e=>{e.stopPropagation();star(p,!stars.has(p.k))}},ic('star'));
   return el('div',{class:'row'+(marks.has(p.k)?' m':''),role:'option',tabindex:'-1','data-k':p.k,'aria-selected':String(p.k===current),onclick:()=>openProject(p.k)},icon(p),el('span',{class:'n'},el('b',{},p.name),el('small',{},p.kind)),
-    el('span',{class:'f'},bt,el('span',{class:'loc'},whereIs(p)),el('span',{class:'dt'},shortDate(p.mod)),el('span',{class:'tm'},size(p.bytes)),r.length?el('i',{class:'pulse',title:tr('Running','Rodando')}):badge(p.bk,true)))}
+    el('span',{class:'f'},bt,el('span',{class:'loc'},whereIs(p)),s,el('span',{class:'dt'},shortDate(p.mod)),el('span',{class:'tm'},size(p.bytes)),r.length?el('i',{class:'pulse',title:tr('Running','Rodando')}):badge(p.bk,true)))}
 let shown=[];
 function list(){
   const L=$('list'),scroll=L.scrollTop,focus=document.activeElement?.closest?.('.row')?.dataset.k,focusTile=document.activeElement?.closest?.('.tile')?.dataset.e,q=$('q').value.trim(),v=visible();
@@ -82,12 +85,13 @@ function list(){
   if(isSpace){space(L);L.scrollTop=scroll;if(focusTile)[...L.querySelectorAll('.tile')].find(x=>x.dataset.e===focusTile)?.focus({preventScroll:true});return}
   $('title').textContent=q?tr('Results','Resultados'):say(findView(view)[1]);$('count').textContent=v.length;
   $('where').hidden=!!q;const out=[];shown=[];
-  const bin=!q&&view==='marks'?PS.filter(p=>marks.has(p.k)&&p.place!=='github'):[];
+  const bin=!q&&view==='marks'?PS.filter(p=>marks.has(p.k)&&p.place!=='github'&&!p.missing):[],gone=!q&&view==='missing'?PS.filter(p=>p.missing):[];
   if(bin.length)out.push(el('div',{class:'note bin'},el('p',{},tr('Nothing was deleted yet.','Nada foi apagado ainda.')),el('button',{class:'b x',onclick:()=>toBin(bin)},ic('trash'),bin.length===1?tr('Move to the Recycle Bin…','Mover para a Lixeira…'):tr(`Move all ${bin.length} to the Recycle Bin…`,`Mover os ${bin.length} para a Lixeira…`))));
+  if(gone.length)out.push(el('div',{class:'note bin'},el('p',{},tr('These folders are no longer where the list says.','Estas pastas não estão mais onde a lista diz.')),el('button',{class:'b x',onclick:()=>offList(gone)},ic('x'),gone.length===1?tr('Take it off the list…','Tirar da lista…'):tr(`Take all ${gone.length} off the list…`,`Tirar os ${gone.length} da lista…`))));
   for(const[g,r]of GR){const x=v.filter(p=>p.place===g);if(!x.length)continue;const ab=!folded.has(g);
-    out.push(el('button',{class:'group','aria-expanded':String(ab),onclick:()=>{ab?folded.add(g):folded.delete(g);list()}},ic('caret'),say(r),el('span',{class:'num'},String(x.length))));
+    out.push(el('button',{class:'group','aria-expanded':String(ab),onclick:()=>{ab?folded.add(g):folded.delete(g);list()}},ic('caret'),el('span',{class:'cut'},say(r)),el('span',{class:'num'},String(x.length))));
     if(ab)for(const p of x){shown.push(p.k);out.push(makeRow(p))}}
-  if(!out.length)out.push(el('div',{class:'empty'},...(q?[el('b',{},tr('Nothing with that name','Nada com esse nome')),tr('Searched the name, description, folder and technology.','Procurei no nome, na descrição, na pasta e na tecnologia.')]:!PS.length?[el('b',{},tr('Your list is empty','Sua lista está vazia')),tr(`Omnia only shows what you put in ${file}. Save the file and the projects show up here right away.`,`O Omnia mostra só o que você colocar no ${file}. Salvou o arquivo, os projetos aparecem aqui na hora.`),el('div',{class:'pair'},el('button',{class:'b p',onclick:()=>run('open',{what:'list'})},tr('Open ','Abrir ')+file),el('button',{class:'b',onclick:()=>run('open',{what:'help'})},tr('How to edit','Como editar')))]:view==='running'?[el('b',{},tr('Nothing running','Nada rodando')),tr('Point at a project and click its start button.','Passe o mouse num projeto e clique no botão de iniciar.')]:[el('b',{},tr('No projects here','Nenhum projeto aqui'))])));
+  if(!out.length)out.push(el('div',{class:'empty'},...(q?[el('b',{},tr('Nothing with that name','Nada com esse nome')),tr('Searched the name, description, folder and technology.','Procurei no nome, na descrição, na pasta e na tecnologia.')]:!PS.length?[el('b',{},tr('Your list is empty','Sua lista está vazia')),tr(`Omnia only shows what you put in ${file}. Save the file and the projects show up here right away.`,`O Omnia mostra só o que você colocar no ${file}. Salvou o arquivo, os projetos aparecem aqui na hora.`),el('div',{class:'pair'},el('button',{class:'b p',onclick:()=>run('open',{what:'list'})},tr('Open ','Abrir ')+file),el('button',{class:'b',onclick:()=>run('open',{what:'help'})},tr('How to edit','Como editar')))]:view==='running'?[el('b',{},tr('Nothing running','Nada rodando')),tr('Point at a project and click its start button.','Passe o mouse num projeto e clique no botão de iniciar.')]:view==='starred'&&!PS.some(p=>stars.has(p.k))?[el('b',{},tr('No favorites yet','Nenhum favorito ainda')),tr('Point at a project and click its star.','Passe o mouse num projeto e clique na estrela.')]:[el('b',{},tr('No projects here','Nenhum projeto aqui'))])));
   L.replaceChildren(...out);L.scrollTop=scroll;
   const t=[...L.querySelectorAll('.row')];(t.find(x=>x.dataset.k===(focus||current))||t[0])?.setAttribute('tabindex','0');
   if(focus)t.find(x=>x.dataset.k===focus)?.focus({preventScroll:true})}
@@ -150,7 +154,7 @@ function show(){const p=project(current),d=$('det');if(!p){if(current)closeProje
     [p.place==='github'?tr('Address','Endereço'):tr('Folder','Pasta'),p.path],
     p.copies.length>0&&[tr('Also in','Também em'),p.copies.map(c=>el('div',{},c))]].filter(Boolean);
   d.replaceChildren(
-    el('div',{class:'dt-top'},el('p',{},p.cat+' / '+p.folder),el('button',{class:'q','aria-label':tr('More options','Mais opções'),'aria-haspopup':'menu',onclick:e=>options(p,e.currentTarget)},ic('more')),el('button',{class:'q','aria-label':tr('Close project','Fechar projeto'),title:tr('Close project (Esc)','Fechar projeto (Esc)'),onclick:closeProject},ic('sidebar'))),
+    el('div',{class:'dt-top'},el('p',{},p.cat+' / '+p.folder),el('button',{class:'q s',id:'star',...starred(p),onclick:()=>star(p,!stars.has(p.k))},ic('star')),p.place!=='github'&&!p.missing&&el('button',{class:'q','aria-label':tr('More options','Mais opções'),'aria-haspopup':'menu',onclick:e=>options(p,e.currentTarget)},ic('more')),el('button',{class:'q','aria-label':tr('Close project','Fechar projeto'),title:tr('Close project (Esc)','Fechar projeto (Esc)'),onclick:closeProject},ic('sidebar'))),
     el('div',{class:'content'},el('div',{class:'head'},icon(p,true),el('div',{},el('h2',{},p.name),el('p',{},p.kind))),el('p',{class:'desc'},p.d),
       el('div',{class:'actions',id:'actions'}),el('div',{id:'notes'}),el('div',{id:'terms'}),
       p.img.length>0&&el('div',{class:'photos'},p.img.map((m,i)=>el('button',{'aria-label':tr('Enlarge image ','Ampliar imagem ')+(i+1),onclick:()=>{const im=$('photo').querySelector('img');im.src=MID+m;im.alt=p.name;$('photo').showModal()}},el('img',{src:MID+m,alt:''})))),
@@ -160,12 +164,14 @@ function actions(){const p=project(current),d=$('actions');if(!p||!d)return;cons
   p.actions.forEach((a,i)=>{const id=p.k+'#'+i,s=procs[id];
     if(alive(s)){if(s.url)f.push(el('button',{class:'b p',onclick:()=>run('open',{id})},ic('outside'),single?tr('Open in browser','Abrir no navegador'):tr('Open: ','Abrir: ')+a.name));
       f.push(el('button',{class:'b x',disabled:s.st==='stopping',onclick:()=>run('stop',{id})},svg(STOP,12,'solid'),s.st==='stopping'?tr('Stopping','Parando'):single?tr('Stop','Parar'):tr('Stop: ','Parar: ')+a.name))}
-    else f.push(el('button',{class:'b'+(i?'':' p'),disabled:a.blocked,title:a.blocked?tr('A file needed to start is missing','Falta um arquivo para iniciar'):a.text,onclick:()=>launch(p,i)},svg(PLAY,12,'solid'),a.name))});
-  f.push(p.place==='github'?el('button',{class:'b p',onclick:()=>run('open',{k:p.k})},ic('outside'),tr('Open on GitHub','Abrir no GitHub')):el('button',{class:'b',disabled:p.missing,onclick:()=>run('open',{k:p.k})},ic('folder'),tr('Open folder','Abrir pasta')));
+    else if(!p.missing)f.push(el('button',{class:'b'+(i?'':' p'),disabled:a.blocked,title:a.blocked?tr('A file needed to start is missing','Falta um arquivo para iniciar'):a.text,onclick:()=>launch(p,i)},svg(PLAY,12,'solid'),a.name))});
+  if(p.missing)f.push(el('button',{class:'b x',onclick:()=>offList([p])},ic('x'),tr('Take off the list…','Tirar da lista…')),el('button',{class:'b',onclick:()=>run('open',{what:'list'})},ic('file'),tr('Open the list','Abrir a lista')));
+  else f.push(p.place==='github'?el('button',{class:'b p',onclick:()=>run('open',{k:p.k})},ic('outside'),tr('Open on GitHub','Abrir no GitHub')):el('button',{class:'b',onclick:()=>run('open',{k:p.k})},ic('folder'),tr('Open folder','Abrir pasta')),
+    el('button',{class:'b',title:p.path,onclick:()=>copy(p.path,tr('Copied.','Copiado.'))},ic('copy'),p.place==='github'?tr('Copy address','Copiar endereço'):tr('Copy path','Copiar caminho')));
   d.replaceChildren(...f);
   const hint=p.actions.map(a=>a.hint).filter(Boolean).join(' ')||p.note;
   $('notes').replaceChildren(...[hint&&el('p',{class:'hint'},hint),
-    marks.has(p.k)&&el('div',{class:'note v'},el('p',{},tr('Marked for removal. Nothing was deleted yet.','Marcado para remover. Nada foi apagado ainda.')),el('button',{class:'b',onclick:()=>mark(p,false)},tr('Undo','Desfazer')),el('button',{class:'b x',onclick:()=>toBin([p])},ic('trash'),tr('Recycle Bin…','Lixeira…'))),
+    marks.has(p.k)&&el('div',{class:'note v'},el('p',{},tr('Marked for removal. Nothing was deleted yet.','Marcado para remover. Nada foi apagado ainda.')),el('button',{class:'b',onclick:()=>mark(p,false)},tr('Undo','Desfazer')),!p.missing&&el('button',{class:'b x',onclick:()=>toBin([p])},ic('trash'),tr('Recycle Bin…','Lixeira…'))),
     names[p.k]&&el('div',{class:'note'},el('p',{},tr(`New folder name: ${names[p.k]}. Not renamed yet.`,`Nome novo da pasta: ${names[p.k]}. Ainda não foi trocado.`)),el('button',{class:'b',onclick:()=>rename(p)},tr('Change','Mudar'))),
     p.secrets.length>0&&el('div',{class:'note a'},el('p',{},tr('Has passwords or keys that must not go to GitHub: ','Tem senhas ou chaves que não podem ir para o GitHub: ')+p.secrets.slice(0,4).join(', ')+(p.secrets.length>4?tr(' and others.',' e outros.'):'.')))].filter(Boolean))}
 const NST={running:['Running','Rodando'],stopping:['Stopping','Parando'],stopped:['Stopped','Parado'],ended:['Finished','Terminou'],error:['Stopped with an error','Parou com erro']};
@@ -181,11 +187,13 @@ function tabs(){const c=$('tabs'),d=detail;if(!c)return;if(!d){c.replaceChildren
   c.replaceChildren(el('div',{class:'tabs',role:'tablist'},op.map(([k,r])=>el('button',{role:'tab','aria-selected':String(k===s[0]),onclick:()=>{tab=k;tabs();$('tabs').querySelector('[aria-selected=true]').focus()}},r))),el('div',{class:'tab',role:'tabpanel'},s[2]()))}
 const launch=(p,i)=>run('start',{k:p.k,i});
 const mark=(p,on)=>run('mark',{k:p.k,on});
+const star=(p,on)=>run('star',{k:p.k,on});
+function showStar(){const p=project(current);if(p&&$('star'))for(const[k,v]of Object.entries(starred(p)))$('star').setAttribute(k,v)}
 
 /* ---------- menus and dialogs ---------- */
 let pop=null;const hidePop=()=>{pop?.owner.setAttribute('aria-expanded','false');pop?.e.remove();pop=null};
 function options(p,owner){if(pop){hidePop();return}const b=(i,r,f,c)=>el('button',{role:'menuitem',class:c,onclick:()=>{hidePop();f()}},ic(i),r),pc=p.place!=='github';
-  const e=el('div',{class:'pop',role:'menu'},pc&&!['Third-party','Terceiros'].includes(p.cat)&&b('pencil',tr('Give the folder a new name','Dar um nome novo à pasta'),()=>rename(p)),b('copy',pc?tr('Copy path','Copiar caminho'):tr('Copy address','Copiar endereço'),()=>copy(p.path,tr('Copied.','Copiado.'))),pc&&b('trash',marks.has(p.k)?tr('Unmark for removal','Desmarcar para remover'):tr('Mark for removal','Marcar para remover'),()=>mark(p,!marks.has(p.k)),marks.has(p.k)?'':'x'));
+  const e=el('div',{class:'pop',role:'menu'},pc&&!['Third-party','Terceiros'].includes(p.cat)&&b('pencil',tr('Give the folder a new name','Dar um nome novo à pasta'),()=>rename(p)),pc&&b('trash',marks.has(p.k)?tr('Unmark for removal','Desmarcar para remover'):tr('Mark for removal','Marcar para remover'),()=>mark(p,!marks.has(p.k)),marks.has(p.k)?'':'x'));
   document.body.append(e);const r=owner.getBoundingClientRect();e.style.top=r.bottom+4+'px';e.style.left=Math.min(r.right-e.offsetWidth,innerWidth-e.offsetWidth-8)+'px';owner.setAttribute('aria-expanded','true');pop={e,owner};e.querySelector('button').focus();
   e.onkeydown=x=>{const l=[...e.children],i=l.indexOf(document.activeElement);if(x.key==='ArrowDown'||x.key==='ArrowUp'){x.preventDefault();l[(i+(x.key==='ArrowDown'?1:-1)+l.length)%l.length].focus()}else if(x.key==='Escape'){x.stopPropagation();hidePop();owner.focus()}}}
 addEventListener('pointerdown',e=>{if(pop&&!pop.e.contains(e.target)&&!pop.owner.contains(e.target))hidePop()});
@@ -209,6 +217,12 @@ function toBin(ps){const one=ps.length===1,alone=ps.filter(p=>p.bk[0]==='none'||
     el('p',{},(sum?size(sum)+'. ':'')+(one?tr('The folder goes to the Windows Recycle Bin, where you can restore it, and the project leaves your list.','A pasta vai para a Lixeira do Windows, de onde dá para restaurar, e o projeto sai da sua lista.'):tr('The folders go to the Windows Recycle Bin, where you can restore them, and the projects leave your list.','As pastas vão para a Lixeira do Windows, de onde dá para restaurar, e os projetos saem da sua lista.'))),
     alone>0&&el('p',{class:'alone'},one?tr('It has work that exists only on this PC.','Tem trabalho que só existe neste PC.'):tr(`${alone} of them have work that exists only on this PC.`,`${alone} deles têm trabalho que só existe neste PC.`)),
     el('ul',{class:'what',tabindex:'0','aria-label':tr('Projects that will be moved','Projetos que vão ser movidos')},ps.map(p=>item(p,p.path,p.bk))),el('div',{class:'actions'},no,ok))}
+/* For projects whose folder is gone: only the list changes. */
+function offList(ps){const one=ps.length===1;
+  dialog(el('h2',{},one?tr(`Take “${ps[0].name}” off the list?`,`Tirar “${ps[0].name}” da lista?`):tr(`Take ${ps.length} projects off the list?`,`Tirar ${ps.length} projetos da lista?`)),
+    el('p',{},tr('No file is deleted. If the folder was only moved, or its disk is not connected, cancel and fix the path in the list.','Nenhum arquivo é apagado. Se a pasta só mudou de lugar, ou o disco dela está desconectado, cancele e corrija o endereço na lista.')),
+    el('ul',{class:'what',tabindex:'0','aria-label':tr('Projects that will leave the list','Projetos que vão sair da lista')},ps.map(p=>item(p,p.path,p.bk))),
+    el('div',{class:'actions'},el('button',{class:'b',autofocus:true,onclick:()=>$('dlg').close()},tr('Cancel','Cancelar')),el('button',{class:'b x',onclick:async e=>{e.currentTarget.disabled=true;const r=await run('unlist',{ks:ps.map(p=>p.k)});$('dlg').close();if(r)toast(one?tr('1 project left the list.','1 projeto saiu da lista.'):tr(`${ps.length} projects left the list.`,`${ps.length} projetos saíram da lista.`))}},tr('Take off the list','Tirar da lista'))))}
 async function settings(){const c=await run('settings',{});if(!c)return;
   const op=(k,r,s)=>{const b=el('button',{class:'op',role:'switch','aria-checked':String(c[k]),onclick:async()=>{const n=await run('settings',{[k]:b.getAttribute('aria-checked')!=='true'});if(n)b.setAttribute('aria-checked',String(n[k]))}},el('span',{},r,el('small',{},s)),el('span',{class:'ch'},el('i')));return b};
   const lang=el('div',{class:'op'},el('span',{},tr('Language','Idioma'),el('small',{},tr('For the window, the tray and the messages.','Da janela, da bandeja e das mensagens.'))),el('span',{class:'seg',role:'group','aria-label':tr('Language','Idioma')},[['en','English'],['pt','Português']].map(([k,r])=>el('button',{lang:k,'aria-pressed':String(c.lang===k),onclick:async()=>{if(!await run('settings',{lang:k}))return;setLang(k);draw();showSync();if(current)show();await settings();$('dlg').querySelector(`[lang=${k}]`).focus()}},r))));
@@ -239,7 +253,8 @@ const links=[on('projects',setProjects),on('root',r=>{setRoot(r);drawSoon()}),
  on('log',([id,t])=>{const s=procs[id];if(!s)return;s.log=(s.log+t).slice(-200000);const pre=document.querySelector(`.term[data-id="${CSS.escape(id)}"] pre`);
    if(pre){const f=pre.scrollHeight-pre.scrollTop-pre.clientHeight<40;if(pre.textContent.length>300000)pre.textContent=s.log;else pre.append(t);if(f)pre.scrollTop=1e9}}),
  on('names',n=>{names=n;buildIndex();drawSoon();actions()}),
- on('marked',m=>{marks=new Set(m);drawSoon();actions()})];
+ on('marked',m=>{marks=new Set(m);drawSoon();actions()}),
+ on('starred',s=>{stars=new Set(s);drawSoon();showStar()})];
 /* The labels that index.html has in English. */
 let file='projects.json';
 const LABELS=[['q','placeholder','Search','Buscar'],['q','aria-label','Search projects','Buscar projeto'],['menu','aria-label','Projects','Projetos'],['reload','aria-label','Read everything again','Ler tudo de novo'],['reload','title','Read everything again','Ler tudo de novo'],['cfg','aria-label','Settings','Ajustes'],['cfg','title','Settings','Ajustes'],
@@ -258,5 +273,5 @@ addEventListener('keydown',e=>{if((e.ctrlKey&&(e.key==='k'||e.key==='f'))||(e.ke
 addEventListener('contextmenu',e=>{const l=e.target.closest('.row');if(!e.target.closest('input,pre,dd,.desc'))e.preventDefault();if(l){openProject(l.dataset.k)}});
 addEventListener('focus',()=>{if(current)call('detail',{k:current,check:true}).catch(()=>{})});
 setInterval(showSync,30000);
-Promise.all(links).then(async()=>{const e=await call('state');PS=e.projects;procs=Object.fromEntries(e.procs.map(p=>[p.id,p]));names=e.names;version=e.version;$('ver').textContent='v'+version;setLang(e.lang);file=e.file||file;setRoot(e.root);marks=new Set(e.marked);sync=e.sync;
+Promise.all(links).then(async()=>{const e=await call('state');PS=e.projects;procs=Object.fromEntries(e.procs.map(p=>[p.id,p]));names=e.names;version=e.version;$('ver').textContent='v'+version;setLang(e.lang);file=e.file||file;setRoot(e.root);marks=new Set(e.marked);stars=new Set(e.starred);sync=e.sync;
   if(!cats().includes(view.slice(2))&&findView(view)[0]!==view)view='all';measured=null;buildIndex();draw();showSync();if(view==='space')readDisks();document.documentElement.dataset.ready='1'}).catch(e=>toast(tr('Could not open the list: ','Não consegui abrir a lista: ')+e));
